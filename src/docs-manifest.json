@@ -1,21 +1,21 @@
 {
-  "version": "0.5.7",
-  "generated": "2026-11-16",
+  "version": "0.6.0",
+  "generated": "2026-11-30",
   "documents": {
     "manual": {
-      "file": "The-Spaghetti-Engine-User-Manual-v0.5.7.pdf",
-      "pages": 68,
-      "sizeKB": 3051
+      "file": "The-Spaghetti-Engine-User-Manual-v0.6.0.pdf",
+      "pages": 72,
+      "sizeKB": 1997
     },
     "annex": {
-      "file": "The-Spaghetti-Engine-Methodological-Annex-v0.5.7.pdf",
-      "pages": 44,
-      "sizeKB": 1347
+      "file": "The-Spaghetti-Engine-Methodological-Annex-v0.6.0.pdf",
+      "pages": 49,
+      "sizeKB": 1445
     },
     "devlog": {
-      "file": "The-Spaghetti-Engine-Development-Log-v0.5.7.pdf",
-      "pages": 5,
-      "sizeKB": 754
+      "file": "The-Spaghetti-Engine-Development-Log-v0.6.0.pdf",
+      "pages": 6,
+      "sizeKB": 775
     }
   }
 }

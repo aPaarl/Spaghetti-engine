@@ -108,10 +108,12 @@ export function buildMoves(current, vision, diff, { levers = null, structural = 
   });
   if (structural) {
     const newIds = new Set(diff.newConcepts.map((c) => c.id));
+    const goneIds = new Set(diff.removedConcepts.map((c) => c.id));
     diff.newConcepts.forEach((c) => moves.push({ id: `intro:${c.id}`, type: "introduce", concept: c, label: `Introduce ${c.name}` }));
     diff.removedConcepts.forEach((c) => moves.push({ id: `phase:${c.id}`, type: "phaseOut", concept: c.id, label: `Phase out ${c.name}` }));
     diff.edgeChanges.forEach((ch) => {
       if (newIds.has(ch.source) || newIds.has(ch.target)) return; // comes with the introduction of the new concept
+      if (goneIds.has(ch.source) || goneIds.has(ch.target)) return; // goes with the phase-out of the removed concept
       const verb = ch.kind === "add" ? "Create the link" : ch.kind === "remove" ? "Cut the link" : ch.kind === "delay" ? (ch.lag < ch.fromLag ? "Speed up the link" : "Slow down the link") : ch.to * ch.from < 0 ? "Reverse the link" : Math.abs(ch.to) > Math.abs(ch.from) ? "Strengthen the link" : "Weaken the link";
       moves.push({ id: `edge:${ch.source}>${ch.target}`, type: "edge", change: ch, label: `${verb} ${name.get(ch.source)} → ${name.get(ch.target)}` });
     });

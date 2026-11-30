@@ -47,6 +47,7 @@ const moves = buildMoves(current, vision, diff, {});
 ok(moves.some((m) => m.type === "lever" && m.concept === "D" && m.level === 0.1), "lever: drainage to 0.1");
 ok(moves.some((m) => m.type === "introduce"), "introduce the cooperative");
 ok(!moves.some((m) => m.type === "edge" && m.change.source === "K"), "links of a new concept come with it");
+ok(!moves.some((m) => m.type === "edge" && (m.change.source === "X" || m.change.target === "X")), "links of a removed concept go with its phase-out");
 
 const all = applyMoves(current, vision, diff, moves);
 ok(all.concepts.some((x) => x.id === "K") && !all.concepts.some((x) => x.id === "X"), "all steps: concept added and removed");
