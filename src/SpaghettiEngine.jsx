@@ -6,7 +6,7 @@ import {
   Undo2, Redo2, Copy, Maximize2, HelpCircle, SlidersHorizontal,
   BarChart3, LayoutGrid, GitBranch, Shuffle, Activity, FlaskConical, TrendingUp,
   Eye, EyeOff, Route, Layers, Waypoints, PanelLeftClose, Search, Dices, Sparkles, FolderOpen, Pencil, CopyPlus, FilePlus, Compass, CheckCircle2, Circle, Presentation, Hourglass, Minus,
-  Merge, ArrowRight, Users, Database, Flag, FileText, Printer,
+  Merge, ArrowRight, Users, Database, Flag, FileText, Printer, AlertTriangle,
 } from "lucide-react";
 import {
   LineChart, Line, BarChart, Bar, Cell, LabelList, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RTooltip,
@@ -45,6 +45,9 @@ import EmpiricalDataDialog from "./EmpiricalDataDialog.jsx";
 import BackcastingTab from "./BackcastingTab.jsx";
 import { PEAT_TODAY, PEAT_VISION, PEAT_NAMES } from "./workedExamples.js";
 import { saveResults, loadResults, deleteResults } from "./resultStore.js";
+import { conceptIssues, edgeIssues } from "./elementChecks.js";
+import { LOCAL_FOOD, examplePayload } from "./exampleModels.js";
+import { emptyHistory, commit as historyCommit, undo as historyUndo, redo as historyRedo, editKey } from "./editHistory.js";
 import { buildReport, reportToHtml, reportToDocx } from "./analysisReport.js";
 import { WorkshopPlanner, WorkshopRunBar, loadWorkshop, saveWorkshop, newWorkshopPlan, WORKSHOP_BLOCK_TARGETS } from "./WorkshopMode.jsx";
 import { TableToolsHost } from "./TableEditor.jsx";
@@ -4511,6 +4514,22 @@ function checkModel(concepts, edges) {
   return issues;
 }
 
+// Problems with the one concept or relationship being edited, shown beside
+// its fields (see src/elementChecks.js). Nothing is drawn when all is well.
+function ElementIssues({ issues }) {
+  if (!issues?.length) return null;
+  return (
+    <ul className="space-y-1" aria-live="polite">
+      {issues.map((i) => (
+        <li key={i.id} className={`flex items-start gap-1.5 rounded border px-2 py-1 text-[14px] leading-snug ${i.level === "warn" ? "border-amber-300 bg-amber-50 text-amber-900" : "border-lagoon-200 bg-lagoon-50 text-lagoon-900"}`}>
+          {i.level === "warn" ? <AlertTriangle size={13} className="shrink-0 mt-1" aria-hidden="true" /> : <Info size={13} className="shrink-0 mt-1" aria-hidden="true" />}
+          <span>{i.text}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 // ============================================================================
 // Model editor: the model as two lists
 // ============================================================================
@@ -4530,7 +4549,7 @@ function EditorStrengthBadge({ w }) {
   );
 }
 
-function EditorConceptRow({ c, deg, open, onToggle, updateConcept, onReveal, onDelete, onAddEdge, nameRef }) {
+function EditorConceptRow({ c, deg, open, onToggle, updateConcept, onReveal, onDelete, onAddEdge, nameRef, issues }) {
   const st = categoryStyle(c.category);
   if (!open) {
     return (
@@ -4556,6 +4575,7 @@ function EditorConceptRow({ c, deg, open, onToggle, updateConcept, onReveal, onD
         />
         <button onClick={onToggle} className="shrink-0 p-1 rounded text-neutral-600 hover:bg-slate-100" title={tr("Close")} aria-label={tr("Close")}><ChevronDown size={16} /></button>
       </div>
+      <ElementIssues issues={issues} />
       <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 text-[13px] text-neutral-800">
         <span>{tr("Module")}</span>
         <input placeholder={tr("e.g. Water")} list="se-module-options" value={c.category || ""}
@@ -4588,7 +4608,7 @@ function EditorConceptRow({ c, deg, open, onToggle, updateConcept, onReveal, onD
   );
 }
 
-function EditorEdgeRow({ e, concepts, conceptById, basic, open, onToggle, updateEdge, onDelete }) {
+function EditorEdgeRow({ e, concepts, conceptById, basic, open, onToggle, updateEdge, onDelete, issues }) {
   const s = conceptById.get(e.source), t = conceptById.get(e.target);
   const lag = edgeLag(e);
   const signColor = Math.abs(e.weight) < 1e-9 ? "#94a3b8" : e.weight > 0 ? "#15803d" : "#ea580c";
@@ -4614,6 +4634,7 @@ function EditorEdgeRow({ e, concepts, conceptById, basic, open, onToggle, update
         <ConceptSelect value={e.target} concepts={concepts} onChange={(ev) => updateEdge(e.id, { target: ev.target.value })} className="min-w-0 flex-1 text-[13px] font-medium text-neutral-900 border border-slate-200 rounded px-1 py-1" />
         <button onClick={onToggle} className="shrink-0 p-1 rounded text-neutral-600 hover:bg-slate-100" title={tr("Close")} aria-label={tr("Close")}><ChevronDown size={16} /></button>
       </div>
+      <ElementIssues issues={issues} />
       <div className="flex items-center gap-2">
         <span className="text-[13px] text-orange-700 font-semibold" aria-hidden="true">-1</span>
         <input type="range" min={-1} max={1} step={0.05} value={e.weight}
@@ -4734,6 +4755,7 @@ function ModelEditorLists({ concepts, edges, basic, updateConcept, updateEdge, o
                 <ProgressiveList items={g.items} render={(c) => (
                   <EditorConceptRow
                     key={c.id} c={c} deg={degree.get(c.id) || { in: 0, out: 0 }} open={focus === c.id}
+                    issues={focus === c.id ? conceptIssues(c, concepts, edges) : null}
                     onToggle={() => setOpenConcept((o) => (o === c.id ? null : c.id))}
                     updateConcept={updateConcept} onReveal={() => onReveal(c.id)}
                     onDelete={() => { setOpenConcept(null); onDeleteConcept(c.id); }}
@@ -4763,7 +4785,8 @@ function ModelEditorLists({ concepts, edges, basic, updateConcept, updateEdge, o
             <ProgressiveList items={shownEdges} render={(e) => (
               <EditorEdgeRow key={e.id} e={e} concepts={concepts} conceptById={conceptById} basic={basic}
                 open={openEdge === e.id} onToggle={() => setOpenEdge((o) => (o === e.id ? null : e.id))}
-                updateEdge={updateEdge} onDelete={() => { setOpenEdge(null); onDeleteEdge(e.id); }} />
+                updateEdge={updateEdge} onDelete={() => { setOpenEdge(null); onDeleteEdge(e.id); }}
+                issues={openEdge === e.id ? edgeIssues(e, concepts, edges) : null} />
             )} />
           </div>
         </section>
@@ -6136,6 +6159,7 @@ function NetworkTabInner({
                   className="w-full text-sm font-medium border border-slate-200 rounded px-1.5 py-1 focus:outline-none focus:ring-1 focus:ring-lagoon-500"
                 />
               </div>
+              <ElementIssues issues={conceptIssues(c, allConcepts || concepts, edges, { partialView: !!viewInfo?.isFiltered })} />
 
               <div>
                 <label className="text-xs text-neutral-700" title={tr("The subsystem of the nexus this concept belongs to (its category).")}>{tr("Module")}</label>
@@ -6289,6 +6313,7 @@ function NetworkTabInner({
           const magnitude = Math.abs(w) || 0.5;
           return (
             <div className="space-y-3">
+              <ElementIssues issues={edgeIssues(e, allConcepts || concepts, edges)} />
               <div className="rounded-md border border-slate-200 bg-slate-50 p-2.5 text-xs text-neutral-900 leading-snug">
                 {relationshipSentence(src?.name, tgt?.name, w)}{lag > 0 && ` The effect arrives ${lag} iteration${lag === 1 ? "" : "s"} later than the others.`}
               </div>
@@ -6301,8 +6326,8 @@ function NetworkTabInner({
               <div>
                 <div className="text-xs text-neutral-700 mb-1">{tr("Effect")}</div>
                 <div className="grid grid-cols-2 border border-slate-300 rounded-md overflow-hidden text-xs">
-                  <button onClick={() => setWeight(magnitude)} className={`py-1.5 ${w > 0 ? "bg-green-600 text-white" : "bg-white text-neutral-900 hover:bg-green-50"}`}>Increases (+)</button>
-                  <button onClick={() => setWeight(-magnitude)} className={`py-1.5 border-l border-slate-300 ${w < 0 ? "bg-orange-600 text-white" : "bg-white text-neutral-900 hover:bg-orange-50"}`}>Decreases (&minus;)</button>
+                  <button onClick={() => setWeight(magnitude)} aria-pressed={w > 0} className={`py-1.5 ${w > 0 ? "bg-green-600 text-white" : "bg-white text-neutral-900 hover:bg-green-50"}`}>{tr("Increases")} (+)</button>
+                  <button onClick={() => setWeight(-magnitude)} aria-pressed={w < 0} className={`py-1.5 border-l border-slate-300 ${w < 0 ? "bg-orange-600 text-white" : "bg-white text-neutral-900 hover:bg-orange-50"}`}>{tr("Decreases")} (&minus;)</button>
                 </div>
                 <p className="text-[14px] text-neutral-600 mt-1">Increases: more {src?.name} leads to more {tgt?.name}. Decreases: more {src?.name} leads to less {tgt?.name}.</p>
               </div>
@@ -6313,6 +6338,7 @@ function NetworkTabInner({
                     <button
                       key={p.label}
                       onClick={() => setWeight((w < 0 ? -1 : 1) * p.value)}
+                      aria-pressed={Math.abs(Math.abs(w) - p.value) < 1e-9}
                       className={`py-1.5 rounded border text-[14px] leading-tight ${Math.abs(Math.abs(w) - p.value) < 1e-9 ? "bg-slate-900 border-slate-900 text-white" : "bg-white border-slate-300 text-neutral-900 hover:bg-slate-50"}`}
                       title={`Weight ${w < 0 ? "−" : "+"}${p.value}`}
                     >{p.label}</button>
@@ -13814,7 +13840,7 @@ function gettingStartedSteps({ concepts, edges, tab, edgeInspected, hasResults }
   ];
 }
 
-function GettingStartedGuide({ steps, tab, collapsed, setCollapsed, onClose, onGo }) {
+function GettingStartedGuide({ steps, tab, collapsed, setCollapsed, onClose, onGo, onOpenExample }) {
   const doneCount = steps.filter((st) => st.done).length;
   const current = steps.find((st) => !st.done);
   // The card floats over the page. When the user moves on to a tab the
@@ -13860,6 +13886,12 @@ function GettingStartedGuide({ steps, tab, collapsed, setCollapsed, onClose, onG
           );
         })}
       </ol>
+      {onOpenExample && doneCount <= 2 && (
+        <p className="px-3.5 pb-2.5 text-[14px] text-neutral-700">
+          {tr("Rather see a finished map first?")}{" "}
+          <button onClick={onOpenExample} className="font-medium text-lagoon-700 hover:underline">{tr("Open an example model")}</button>
+        </p>
+      )}
       {!current && (
         <div className="px-3.5 pb-3 text-xs text-neutral-900 space-y-1.5">
           <p className="font-medium">{tr("Your first map is ready.")}</p>
@@ -13874,7 +13906,7 @@ function GettingStartedGuide({ steps, tab, collapsed, setCollapsed, onClose, onG
 // The model library: every model saved in this browser, with the open one
 // marked. Open, rename (in place), copy, and delete; start a new model, or
 // import a file as a new model.
-function ModelLibraryDialog({ library, activeId, onOpen, onNew, onRename, onDuplicate, onDelete, onImport, onExport, onCombine, onClose }) {
+function ModelLibraryDialog({ library, activeId, onOpen, onNew, onOpenExample, onRename, onDuplicate, onDelete, onImport, onExport, onCombine, onClose }) {
   const [editing, setEditing] = useState(null); // { id, name }
   const models = [...(library?.models || [])].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
   const when = (t) => (t ? new Date(t).toLocaleString([], { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
@@ -13892,6 +13924,7 @@ function ModelLibraryDialog({ library, activeId, onOpen, onNew, onRename, onDupl
         </div>
         <div className="flex flex-wrap gap-2 px-5 py-3 border-b border-slate-100">
           <Btn onClick={onNew}><FilePlus size={14} />{tr("New model")}</Btn>
+          {onOpenExample && <Btn variant="outline" onClick={onOpenExample} title={tr("Adds a small local food system map, with illustrative values, as a new model")}><Sparkles size={14} />{tr("Open an example")}</Btn>}
           <Btn variant="outline" onClick={onImport} title={tr("Open a .json file saved with Export JSON, as a new model")}><Upload size={14} />{tr("Import a file")}</Btn>
           <Btn variant="outline" onClick={onExport} title={tr("Download the open model as a .json file")}><Download size={14} />{tr("Export the open model")}</Btn>
           <Btn variant="outline" onClick={onCombine} disabled={(library?.models.length || 0) < 2} title={tr("Aggregate two or more of these models into one group map")}><Merge size={14} />{tr("Combine maps")}</Btn>
@@ -14446,8 +14479,17 @@ function SpaghettiEngineApp() {
   const fileInputRef = useRef(null);
 
   // ==== undo/redo history (structural network edits) ==========================
-  const [historyPast, setHistoryPast] = useState([]);
-  const [historyFuture, setHistoryFuture] = useState([]);
+  // The rules (one step per field while typing, no duplicate entries) live in
+  // src/editHistory.js and are tested in tests/test_edit_history.mjs. The
+  // stack is kept in a ref, so commit/undo/redo change it synchronously and
+  // never run side effects inside a state updater; `historyView` only tells
+  // React to redraw the Undo and Redo buttons.
+  const historyRef = useRef(emptyHistory());
+  const [historyView, setHistoryView] = useState({ canUndo: false, canRedo: false });
+  const syncHistoryView = useCallback(() => {
+    const h = historyRef.current;
+    setHistoryView((v) => (v.canUndo === h.past.length > 0 && v.canRedo === h.future.length > 0 ? v : { canUndo: h.past.length > 0, canRedo: h.future.length > 0 }));
+  }, []);
   // A ref mirroring the latest concepts/edges, updated every render, so
   // commitHistory/undo/redo can read the current values without listing
   // concepts/edges as dependencies. Without this, these three functions get
@@ -14462,31 +14504,50 @@ function SpaghettiEngineApp() {
   // committed (still exactly the same call sites as before).
   const latestModelRef = useRef({ concepts, edges });
   latestModelRef.current = { concepts, edges };
-  const commitHistory = useCallback(() => {
-    const { concepts, edges } = latestModelRef.current;
-    setHistoryPast((p) => [...p.slice(-49), { concepts, edges }]);
-    setHistoryFuture([]);
-  }, []);
+  // `key` (optional) groups a run of edits to one field into one undo step.
+  const commitHistory = useCallback((key = null) => {
+    historyRef.current = historyCommit(historyRef.current, latestModelRef.current, typeof key === "string" ? key : null);
+    syncHistoryView();
+  }, [syncHistoryView]);
+  const restoreSnapshot = (snap) => {
+    // keep the ref in step at once, so a second Ctrl+Z before React redraws
+    // steps back from the restored state, not from the one before it
+    latestModelRef.current = snap;
+    setConcepts(snap.concepts);
+    setEdges(snap.edges);
+  };
   const undo = useCallback(() => {
-    setHistoryPast((p) => {
-      if (!p.length) return p;
-      const prev = p[p.length - 1];
-      setHistoryFuture((f) => [latestModelRef.current, ...f]);
-      setConcepts(prev.concepts);
-      setEdges(prev.edges);
-      return p.slice(0, -1);
-    });
-  }, []);
+    const { history, restore } = historyUndo(historyRef.current, latestModelRef.current);
+    if (!restore) return;
+    historyRef.current = history;
+    restoreSnapshot(restore);
+    syncHistoryView();
+  }, [syncHistoryView]);
   const redo = useCallback(() => {
-    setHistoryFuture((f) => {
-      if (!f.length) return f;
-      const next = f[0];
-      setHistoryPast((p) => [...p, latestModelRef.current]);
-      setConcepts(next.concepts);
-      setEdges(next.edges);
-      return f.slice(1);
-    });
-  }, []);
+    const { history, restore } = historyRedo(historyRef.current, latestModelRef.current);
+    if (!restore) return;
+    historyRef.current = history;
+    restoreSnapshot(restore);
+    syncHistoryView();
+  }, [syncHistoryView]);
+  const clearHistory = useCallback(() => { historyRef.current = emptyHistory(); syncHistoryView(); }, [syncHistoryView]);
+  // Ctrl+Z / Ctrl+Y on the Model editor tab. The Network tab has its own
+  // shortcut handler (with Delete, Copy and Paste), so this one stays out of
+  // its way. While the cursor is in a text field the browser's own text undo
+  // applies; the Undo button then undoes the whole field edit.
+  useEffect(() => {
+    if (tab !== "editor") return undefined;
+    const onKeyDown = (e) => {
+      const el = document.activeElement;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return;
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const k = e.key.toLowerCase();
+      if (k === "z" && !e.shiftKey) { e.preventDefault(); undo(); }
+      else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); redo(); }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [tab, undo, redo]);
 
   // ==== autosave ================================================================
   const [savedAt, setSavedAt] = useState(restored?.savedAt ?? null);
@@ -14592,7 +14653,13 @@ function SpaghettiEngineApp() {
       return cb;
     });
   }, [commitHistory]);
-  const updateConcept = (id, patch) => setConcepts((cs) => cs.map((c) => (c.id === id ? { ...c, ...patch } : c)));
+  // Every edit of a concept or relationship field is undoable. Keystrokes in
+  // one field merge into one undo step (see src/editHistory.js); a caller
+  // that committed already (a button, a drag) adds no second entry.
+  const updateConcept = (id, patch) => {
+    commitHistory(editKey("concept", id, patch));
+    setConcepts((cs) => cs.map((c) => (c.id === id ? { ...c, ...patch } : c)));
+  };
   const removeConcept = (id) => {
     const removedEdgeIds = edges.filter((e) => e.source === id || e.target === id).map((e) => e.id);
     const removedName = concepts.find((c) => c.id === id)?.name || "concept";
@@ -14639,7 +14706,10 @@ function SpaghettiEngineApp() {
     return id;
   };
   // `patch` is an object, or a function of the relationship that returns one.
-  const updateEdge = (id, patch) => setEdges((es) => es.map((e) => (e.id === id ? { ...e, ...(typeof patch === "function" ? patch(e) : patch) } : e)));
+  const updateEdge = (id, patch) => {
+    commitHistory(editKey("edge", id, patch));
+    setEdges((es) => es.map((e) => (e.id === id ? { ...e, ...(typeof patch === "function" ? patch(e) : patch) } : e)));
+  };
   const removeEdge = (id) => {
     const removed = edges.find((e) => e.id === id);
     const nameOf = (cid) => concepts.find((c) => c.id === cid)?.name || "?";
@@ -15096,8 +15166,7 @@ function SpaghettiEngineApp() {
     setNetworkView(DEFAULT_NETWORK_VIEW);
     setBaselineInit(DEFAULT_BASELINE_INIT);
     setCollapsedModules([]);
-    setHistoryPast([]);
-    setHistoryFuture([]);
+    clearHistory();
     skipNextSave.current = true; // just loaded: already saved as it is
   };
   const switchToModel = (id, data) => {
@@ -15123,6 +15192,20 @@ function SpaghettiEngineApp() {
     setLibraryOpen(false);
     setTab("network");
     return r.id;
+  };
+  // The example model for first use (src/exampleModels.js): always opened as
+  // a new model, so it never replaces work in progress, and labelled as
+  // illustrative both in its name and in the note shown when it opens.
+  const openExampleModel = () => {
+    saveNow();
+    setEdgeInspected(false);
+    const r = createModel(tr(LOCAL_FOOD.name), examplePayload(LOCAL_FOOD, DEFAULT_SETTINGS, getLang()));
+    setLibrary(r.index);
+    switchToModel(r.id, cleanStored(r.payload));
+    setActiveScenarioId("baseline");
+    setLibraryOpen(false);
+    setTab("network");
+    notify(tr("A small local food system is now open as a new model; your other models are unchanged. Every weight and starting value is illustrative, invented for learning, and not an empirical finding. Click a concept or an arrow to see how it is defined, or open Baseline Equilibrium to run it."), { kind: "note", title: tr("Example model opened") });
   };
   // A combined map is saved as a new model and opened; the maps it was made
   // from stay as they were.
@@ -15413,7 +15496,7 @@ function SpaghettiEngineApp() {
       {libraryOpen && (
         <ModelLibraryDialog
           library={library} activeId={activeModelId}
-          onOpen={openModel} onNew={() => newModel()} onRename={renameActiveOr}
+          onOpen={openModel} onNew={() => newModel()} onOpenExample={openExampleModel} onRename={renameActiveOr}
           onDuplicate={duplicateInLibrary} onDelete={deleteFromLibrary}
           onImport={() => fileInputRef.current?.click()} onExport={exportModel}
           onCombine={() => { setLibraryOpen(false); setCombineOpen(true); }}
@@ -15492,7 +15575,7 @@ function SpaghettiEngineApp() {
 
       {guide.open && !gameOpen && (
         <GettingStartedGuide
-          steps={guideSteps}
+          steps={guideSteps} onOpenExample={openExampleModel}
           tab={tab}
           collapsed={guide.collapsed} setCollapsed={(c) => setGuide({ collapsed: c })}
           onClose={() => setGuide({ open: false })}
@@ -15631,6 +15714,11 @@ function SpaghettiEngineApp() {
         {/* ============================= EDITOR ============================= */}
         {tab === "editor" && (
           <div className="space-y-5">
+            <div className="flex items-center gap-1.5" role="toolbar" aria-label={tr("Edit history")}>
+              <Btn variant="outline" onClick={undo} disabled={!historyView.canUndo} title={tr("Undo the last change to the model (Ctrl+Z)")}><Undo2 size={14} />{tr("Undo")}</Btn>
+              <Btn variant="outline" onClick={redo} disabled={!historyView.canRedo} title={tr("Redo the change you undid (Ctrl+Y)")}><Redo2 size={14} />{tr("Redo")}</Btn>
+              <span className="text-[14px] text-neutral-600 ml-1">{tr("Every change to a concept or relationship can be undone, here and on the Network tab.")}</span>
+            </div>
             <ModelCheck concepts={concepts} edges={edges} onSelectConcept={(id) => revealItem("concept", id)} onSelectEdge={(id) => revealItem("edge", id)} />
 
             <ModelEditorLists
@@ -15694,7 +15782,7 @@ function SpaghettiEngineApp() {
             concepts={focusMode ? concepts : aConcepts} edges={focusMode ? edges : aEdges} selected={selected} setSelected={setSelected}
             updateConcept={updateConcept} updateEdge={updateEdge} removeConcept={removeConcept} removeEdge={removeEdge}
             moveConcept={moveConcept} addConceptAt={addConceptAt} createEdge={createEdge} applyBulkPositions={applyBulkPositions}
-            commitHistory={commitHistory} undo={undo} redo={redo} canUndo={historyPast.length > 0} canRedo={historyFuture.length > 0}
+            commitHistory={commitHistory} undo={undo} redo={redo} canUndo={historyView.canUndo} canRedo={historyView.canRedo}
             copyConcept={copyConcept} pasteConcept={pasteConcept} hasClipboard={!!clipboard}
             hasRun={Object.keys(results).length > 0}
             setChartCache={setChartCache}
@@ -16225,7 +16313,7 @@ function SpaghettiEngineApp() {
         )}
 
         {/* ============================= ABOUT & DOCUMENTATION ============================= */}
-        {tab === "about" && <AboutTab onOpenTab={(t) => { if (basic && !BASIC_TABS.has(t)) setUiLevel("advanced"); setTab(t); }} onOpenCombine={() => { saveNow(); setCombineOpen(true); }} onOpenWorkshop={openWorkshopPlanner} onOpenGuide={() => { setGameOpen(false); setGuide({ open: true, collapsed: false }); }} onOpenGame={() => setGameOpen(true)} />}
+        {tab === "about" && <AboutTab onOpenExample={openExampleModel} onOpenTab={(t) => { if (basic && !BASIC_TABS.has(t)) setUiLevel("advanced"); setTab(t); }} onOpenCombine={() => { saveNow(); setCombineOpen(true); }} onOpenWorkshop={openWorkshopPlanner} onOpenGuide={() => { setGameOpen(false); setGuide({ open: true, collapsed: false }); }} onOpenGame={() => setGameOpen(true)} />}
 
         {/* ============================= TRANSITION PATHWAYS ============================= */}
         {tab === "backcasting" && (

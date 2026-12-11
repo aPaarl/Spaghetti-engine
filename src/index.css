@@ -41,6 +41,18 @@
   --text-base--line-height: 1.625rem;
 }
 
+/* One visible focus style for keyboard users (roadmap 0.7.02, WCAG 2.2
+   2.4.7 and 2.4.11): every button, link and control that has no focus style
+   of its own shows the brand ring when reached with the keyboard. Mouse
+   clicks do not show it (:focus-visible). Inputs that draw their own ring
+   (focus:ring-*) keep it, because utilities win over this base rule. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-lagoon-600);
+    outline-offset: 2px;
+  }
+}
+
 html, body, #root {
   height: 100%;
   margin: 0;
