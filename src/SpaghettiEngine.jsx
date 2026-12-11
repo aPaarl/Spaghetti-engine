@@ -7,6 +7,8 @@ import {
   BarChart3, LayoutGrid, GitBranch, Shuffle, Activity, FlaskConical, TrendingUp,
   Eye, EyeOff, Route, Layers, Waypoints, PanelLeftClose, Search, Dices, Sparkles, FolderOpen, Pencil, CopyPlus, FilePlus, Compass, CheckCircle2, Circle, Presentation, Hourglass, Minus,
   Merge, ArrowRight, Users, Database, Flag, FileText, Printer, AlertTriangle,
+  AlignStartVertical, AlignCenterVertical, AlignEndVertical, AlignStartHorizontal, AlignCenterHorizontal, AlignEndHorizontal,
+  AlignHorizontalDistributeCenter, AlignVerticalDistributeCenter, Grid2x2,
 } from "lucide-react";
 import {
   LineChart, Line, BarChart, Bar, Cell, LabelList, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RTooltip,
@@ -47,6 +49,9 @@ import { PEAT_TODAY, PEAT_VISION, PEAT_NAMES } from "./workedExamples.js";
 import { saveResults, loadResults, deleteResults } from "./resultStore.js";
 import { conceptIssues, edgeIssues } from "./elementChecks.js";
 import { LOCAL_FOOD, examplePayload } from "./exampleModels.js";
+import { assessRun, unheldDrivers, runRecord, scenarioChanges as countScenarioChanges, describeChanges, settingDifferences } from "./runDiagnostics.js";
+import { RunStatusNote, RunStatusChip, RunSettingsStrip, IterationStepper } from "./RunReport.jsx";
+import { alignPositions, distributePositions, gridPositions, nextConceptSelection, GRID } from "./networkArrange.js";
 import { emptyHistory, commit as historyCommit, undo as historyUndo, redo as historyRedo, editKey } from "./editHistory.js";
 import { buildReport, reportToHtml, reportToDocx } from "./analysisReport.js";
 import { WorkshopPlanner, WorkshopRunBar, loadWorkshop, saveWorkshop, newWorkshopPlan, WORKSHOP_BLOCK_TARGETS } from "./WorkshopMode.jsx";
@@ -4904,6 +4909,7 @@ function NetworkTabInner({
   displayMode = "hide", setDisplayMode, fadedNodeIds = null, fadedEdgeIds = null,
   allConcepts = null, focusRequest = null, focusNameId = null, onNameFocused,
   collapsedModules = EMPTY_ARRAY, setCollapsedModules, translateConcepts, basic = false, modelName = "",
+  moveConcepts = null, removeConcepts = null,
 }) {
   const wrapperRef = useRef(null);
   // Mirrors `concepts` every render without being a dependency of anything:
@@ -4984,6 +4990,15 @@ function NetworkTabInner({
   const setShowMiniMap = useCallback((on) => {
     setShowMiniMapState(on);
     try { localStorage.setItem("se.network.minimap", on ? "1" : "0"); } catch { /* storage unavailable */ }
+  }, []);
+  // Snap to grid: cards land on a 20-pixel grid while they are dragged, so
+  // rows and columns line up without fiddling. Remembered in this browser.
+  const [snapGridOn, setSnapGridState] = useState(() => {
+    try { return localStorage.getItem("se.network.snap") === "1"; } catch { return false; }
+  });
+  const setSnapGridOn = useCallback((on) => {
+    setSnapGridState(on);
+    try { localStorage.setItem("se.network.snap", on ? "1" : "0"); } catch { /* storage unavailable */ }
   }, []);
   const layoutMenuRef = useRef(null), viewMenuRef = useRef(null);
   useDismiss(layoutMenuRef, layoutMenuOpen, () => setLayoutMenuOpen(false));
@@ -5387,7 +5402,7 @@ function NetworkTabInner({
       // drawing a brand new relationship — see isConnecting in ConceptNode.
       reconnectDragActive: !!dragReconnect,
     },
-    selected: selected?.kind === "concept" && selected.id === c.id,
+    selected: selected?.kind === "concept" ? selected.id === c.id : selected?.kind === "concepts" ? selected.ids.includes(c.id) : false,
   })), [displayConcepts, dragPos, animPositions, present, selected, hasRun, figureStyle, selectedEdgeNodeIds, pinnedTargetsByNode, pinnedSourcesByNode, fadedNodeIds, dragReconnect]);
 
   const rfNodesRaw = useMemo(() => [
@@ -5735,6 +5750,9 @@ function NetworkTabInner({
   const onNodesChange = useCallback((changes) => {
     let dragMoved = false;
     const dropped = [];
+    // Concept selection changes are applied together, so a box selection or
+    // a Ctrl/Shift+click builds one multi-selection (src/networkArrange.js).
+    const conceptSelects = [];
     changes.forEach((ch) => {
       if (ch.type === "position") {
         if (isModuleNodeId(ch.id)) {
@@ -5756,7 +5774,9 @@ function NetworkTabInner({
             const pos = ch.position || dragPosRef.current?.get(ch.id);
             if (pos) dropped.push([ch.id, pos]);
           } else if (ch.position) {
-            // moved without a drag (arrow keys): straight into the model
+            // moved without a drag (arrow keys): straight into the model, as
+            // one undo step per run of key presses
+            commitHistory("nudge");
             moveConcept(ch.id, ch.position);
           }
         }
@@ -5767,24 +5787,28 @@ function NetworkTabInner({
         if (ch.dragging === false) setIsDragging(false);
       } else if (ch.type === "select") {
         if (isFrameNodeId(ch.id)) return;
-        const kind = isModuleNodeId(ch.id) ? "module" : "concept";
-        const id = kind === "module" ? ch.id.slice(MODULE_PREFIX.length) : ch.id;
-        if (ch.selected) setSelected({ kind, id });
-        else setSelected((s) => (s?.kind === kind && s.id === id ? null : s));
+        if (!isModuleNodeId(ch.id)) { conceptSelects.push(ch); return; }
+        const id = ch.id.slice(MODULE_PREFIX.length);
+        if (ch.selected) setSelected({ kind: "module", id });
+        else setSelected((s) => (s?.kind === "module" && s.id === id ? null : s));
       } else if (ch.type === "remove") {
         if (!isModuleNodeId(ch.id) && !isFrameNodeId(ch.id)) removeConcept(ch.id);
       }
     });
+    if (conceptSelects.length) console.log("DBG", JSON.stringify(conceptSelects));
+    if (conceptSelects.length) setSelected((s) => nextConceptSelection(s, conceptSelects));
     if (dropped.length) {
       commitHistory(); // the model still holds the positions from before the drag
-      dropped.forEach(([id, pos]) => moveConcept(id, pos));
+      // several cards dragged together land in one model update
+      if (moveConcepts && dropped.length > 1) moveConcepts(new Map(dropped));
+      else dropped.forEach(([id, pos]) => moveConcept(id, pos));
       dropped.forEach(([id]) => dragPosRef.current?.delete(id));
       if (!dragPosRef.current?.size) dragPosRef.current = null;
       setDragPos(dragPosRef.current ? new Map(dragPosRef.current) : null);
     } else if (dragMoved) {
       setDragPos(new Map(dragPosRef.current));
     }
-  }, [moveConcept, commitHistory, setSelected, removeConcept, translateConcepts]);
+  }, [moveConcept, moveConcepts, commitHistory, setSelected, removeConcept, translateConcepts]);
 
   const onEdgesChange = useCallback((changes) => {
     changes.forEach((ch) => {
@@ -5857,7 +5881,8 @@ function NetworkTabInner({
     if (selected?.kind === "edge") return tr("Set in the Inspector whether this relationship increases or decreases the other concept, and how strongly.");
     if (concepts.length === 1) return tr("Add a second concept: double-click an empty spot, or select the concept and use New effect or New cause in the Inspector.");
     if (!edges.length) return tr("Connect two concepts: drag from a dot on the edge of one card onto another card, or select a concept and use Connect in the Inspector.");
-    if (selected?.kind === "concept") return tr("New effect and New cause add a connected concept in one step. Drag a card to move it; Arrange tidies the whole map.");
+    if (selected?.kind === "concepts") return tr("Drag one of the selected cards to move them all. The Inspector aligns them, spreads them out or tidies them into a grid.");
+    if (selected?.kind === "concept") return tr("New effect and New cause add a connected concept in one step. Drag a card to move it; Ctrl+click or drag a box around cards to select several.");
     if (!categoriesPresent.length && concepts.length >= 3) return tr("Optional: give concepts a module (select one, then pick or type a module in the Inspector) to colour the map by subsystem.");
     return tr("Click a concept to edit or connect it, or an arrow to set its strength. Double-click an empty spot to add a concept.");
   })();
@@ -5880,6 +5905,14 @@ function NetworkTabInner({
     else if (selected.kind === "edge") visible = folded.plainEdges.some((e) => e.id === selected.id);
     else if (selected.kind === "module") visible = collapsedSet.has(selected.id);
     else if (selected.kind === "aggregate") visible = folded.aggregates.some((a) => a.id === selected.id);
+    else if (selected.kind === "concepts") {
+      // a multi-selection keeps the concepts still in view
+      const shown = new Set(displayConcepts.map((c) => c.id));
+      const keep = selected.ids.filter((id) => shown.has(id));
+      if (keep.length === selected.ids.length) return;
+      setSelected(keep.length > 1 ? { kind: "concepts", ids: keep } : keep.length ? { kind: "concept", id: keep[0] } : null);
+      return;
+    }
     if (!visible) setSelected(null);
   }, [selected, displayConcepts, folded, collapsedSet, setSelected]);
 
@@ -5942,7 +5975,18 @@ function NetworkTabInner({
       if (e.code === "Space" && !isTyping()) { setSpaceHeld(true); }
       if (isTyping()) return;
       const mod = e.ctrlKey || e.metaKey;
-      if ((e.key === "Delete" || e.key === "Backspace") && (selected?.kind === "concept" || selected?.kind === "edge")) {
+      if ((e.key === "Delete" || e.key === "Backspace") && selected?.kind === "concepts" && removeConcepts) {
+        e.preventDefault();
+        commitHistory();
+        removeConcepts(selected.ids);
+      } else if (mod && e.key.toLowerCase() === "a" && removeConcepts) {
+        // Ctrl+A: select every concept in view, ready to move or arrange together
+        e.preventDefault();
+        const ids = conceptsRef.current.map((c) => c.id);
+        if (ids.length > 1) setSelected({ kind: "concepts", ids }); else if (ids.length) setSelected({ kind: "concept", id: ids[0] });
+      } else if (e.key === "Escape" && selected) {
+        setSelected(null);
+      } else if ((e.key === "Delete" || e.key === "Backspace") && (selected?.kind === "concept" || selected?.kind === "edge")) {
         e.preventDefault();
         commitHistory();
         if (selected.kind === "concept") removeConcept(selected.id);
@@ -5975,7 +6019,7 @@ function NetworkTabInner({
     // updates per second, not just one), that's a lot of listener churn
     // firing on every animation frame for the full duration of every drag.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected, commitHistory, removeConcept, removeEdge, copyConcept, pasteConcept, hasClipboard, undo, redo]);
+  }, [selected, commitHistory, removeConcept, removeConcepts, removeEdge, copyConcept, pasteConcept, hasClipboard, undo, redo, setSelected]);
 
   // Shift+wheel = horizontal pan instead of zoom (captured before RF's own
   // wheel-zoom handler runs).
@@ -6117,7 +6161,8 @@ function NetworkTabInner({
   // The Inspector opens only while something on the map is selected, so the
   // map has the full width otherwise. The keyboard shortcuts are described in
   // the User Manual.
-  const nothingSelected = !selectedConcept && !selectedEdge && selected?.kind !== "module" && selected?.kind !== "aggregate";
+  const selectedMany = useMemo(() => (selected?.kind === "concepts" ? displayConcepts.filter((c) => selected.ids.includes(c.id)) : null), [selected, displayConcepts]);
+  const nothingSelected = !selectedConcept && !selectedEdge && !selectedMany?.length && selected?.kind !== "module" && selected?.kind !== "aggregate";
   const showInspector = !inspectorCollapsed && !nothingSelected;
   const inspectorPanel = useMemo(() => (!showInspector ? null : (
       <div className="bg-white rounded-lg border border-slate-200 p-4 overflow-auto flex flex-col">
@@ -6125,6 +6170,63 @@ function NetworkTabInner({
           <h3 className="font-semibold text-sm">{tr("Inspector")}</h3>
           <button onClick={() => setSelected(null)} className="text-neutral-500 hover:text-neutral-900" title={tr("Close the Inspector (deselect)")}><X size={15} /></button>
         </div>
+        {selectedMany?.length > 1 && (() => {
+          const items = selectedMany.map((c) => {
+            const n = rf.getNode(c.id);
+            return { id: c.id, position: c.position || { x: 0, y: 0 }, width: n?.measured?.width ?? n?.width, height: n?.measured?.height ?? n?.height };
+          });
+          const arrange = (positions) => applyBulkPositions([...positions].map(([id, position]) => ({ id, position })));
+          const tool = (label, Icon, run, disabled = false) => (
+            <button key={label} onClick={run} disabled={disabled} title={label} aria-label={label}
+              className="inline-flex items-center justify-center p-1.5 rounded border border-slate-300 bg-white text-neutral-800 hover:bg-slate-50 hover:border-slate-400 disabled:opacity-40 disabled:cursor-not-allowed"><Icon size={16} /></button>
+          );
+          const modulesOf = new Set(selectedMany.map((c) => moduleKey(c.category)));
+          return (
+            <div className="space-y-3">
+              <p className="text-sm font-medium text-neutral-900">{getLang() === "nl" ? `${selectedMany.length} concepten geselecteerd` : `${selectedMany.length} concepts selected`}</p>
+              <p className="text-[14px] text-neutral-700">{tr("Drag any of them to move them together. Arrow keys nudge them; Delete removes them. Every change is one undo step.")}</p>
+              <div>
+                <div className="text-xs text-neutral-700 mb-1">{tr("Align")}</div>
+                <div className="flex flex-wrap gap-1" role="group" aria-label={tr("Align")}>
+                  {tool(tr("Align left edges"), AlignStartVertical, () => arrange(alignPositions(items, "left")))}
+                  {tool(tr("Align centres vertically"), AlignCenterVertical, () => arrange(alignPositions(items, "centre")))}
+                  {tool(tr("Align right edges"), AlignEndVertical, () => arrange(alignPositions(items, "right")))}
+                  {tool(tr("Align top edges"), AlignStartHorizontal, () => arrange(alignPositions(items, "top")))}
+                  {tool(tr("Align centres horizontally"), AlignCenterHorizontal, () => arrange(alignPositions(items, "middle")))}
+                  {tool(tr("Align bottom edges"), AlignEndHorizontal, () => arrange(alignPositions(items, "bottom")))}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-neutral-700 mb-1">{tr("Spread out")}</div>
+                <div className="flex flex-wrap gap-1" role="group" aria-label={tr("Spread out")}>
+                  {tool(tr("Equal horizontal gaps"), AlignHorizontalDistributeCenter, () => arrange(distributePositions(items, "x")), items.length < 3)}
+                  {tool(tr("Equal vertical gaps"), AlignVerticalDistributeCenter, () => arrange(distributePositions(items, "y")), items.length < 3)}
+                  {tool(tr("Tidy into a grid"), Grid2x2, () => arrange(gridPositions(items, { cellWidth: Math.max(200, ...items.map((i) => (i.width || 0) + 40)), cellHeight: Math.max(100, ...items.map((i) => (i.height || 0) + 50)) })))}
+                </div>
+              </div>
+              <div>
+                <label className="text-xs text-neutral-700" htmlFor="se-multi-module">{tr("Module for all of them")}</label>
+                <input
+                  id="se-multi-module" list="se-module-options"
+                  defaultValue={modulesOf.size === 1 ? (selectedMany[0].category || "") : ""}
+                  key={selected.ids.join(",")}
+                  placeholder={modulesOf.size === 1 ? tr("e.g. Water, Energy, Food") : tr("Mixed: type one module to set")}
+                  onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+                  onBlur={(e) => {
+                    const v = e.target.value.trim();
+                    if (!v || selectedMany.every((c) => (c.category || "") === v)) return;
+                    commitHistory();
+                    selectedMany.forEach((c) => updateConcept(c.id, { category: v }));
+                  }}
+                  className="w-full text-xs border border-slate-200 rounded px-1.5 py-1"
+                />
+              </div>
+              {removeConcepts && (
+                <button onClick={() => { commitHistory(); removeConcepts(selected.ids); }} className="inline-flex items-center gap-1 text-xs text-red-500 hover:text-red-700"><Trash2 size={13} />{getLang() === "nl" ? `${selectedMany.length} concepten verwijderen` : `Delete ${selectedMany.length} concepts`}</button>
+              )}
+            </div>
+          );
+        })()}
         {selectedConcept && (() => {
           const c = selectedConcept;
           const outgoing = edges.filter((e) => e.source === c.id);
@@ -6471,7 +6573,7 @@ function NetworkTabInner({
       </div>
   )),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [showInspector, addConnectedConcept, selected, selectedConcept, selectedEdge, concepts, edges, conceptById, moduleList, linkDir, linkTarget, hasRun,
+  [showInspector, addConnectedConcept, selected, selectedConcept, selectedEdge, selectedMany, applyBulkPositions, removeConcepts, rf, concepts, edges, conceptById, moduleList, linkDir, linkTarget, hasRun,
     viewInfo, displayMode, collapsedSet, folded, updateConcept, updateEdge, removeConcept, removeEdge, createEdge, copyConcept,
     commitHistory, setSelected, expandModule, openModuleAsModel, setCollapsedModules]);
 
@@ -6533,6 +6635,7 @@ function NetworkTabInner({
                 <MenuChoice checked={edgeStyle === "orthogonal"} onClick={() => setEdgeStyle("orthogonal")} label={tr("Right angles")} hint={tr("Horizontal and vertical segments")} />
                 <MenuChoice checkbox checked={!hideEdgeLabels} onClick={() => setHideEdgeLabels((v) => !v)} label={tr("Show weights")} hint={tr("The number on each relationship")} />
                 <MenuChoice checkbox checked={showMiniMap} onClick={() => setShowMiniMap(!showMiniMap)} label={tr("Overview map")} hint={tr("A small map of the whole model in the corner")} />
+                <MenuChoice checkbox checked={snapGridOn} onClick={() => setSnapGridOn(!snapGridOn)} label={tr("Snap to grid")} hint={tr("Cards land on a grid while you drag them, so rows and columns line up")} />
                 {setCollapsedModules && moduleKeysInView.length >= 2 && (
                   <>
                     <p className="px-3 pt-1.5 pb-0.5 text-[14px] font-semibold uppercase tracking-wide text-neutral-600">{tr("Modules")}</p>
@@ -6704,6 +6807,9 @@ function NetworkTabInner({
               nodesConnectable={!present}
               elementsSelectable={!present}
               selectionOnDrag={!spaceHeld && !present && !coarsePointer}
+              multiSelectionKeyCode={["Meta", "Control", "Shift"]}
+              snapToGrid={snapGridOn}
+              snapGrid={[GRID, GRID]}
               deleteKeyCode={null}
               zoomOnDoubleClick={false}
               zoomOnScroll
@@ -8309,6 +8415,16 @@ function SensitivityAnalysisTab({ concepts, edges, scenarios, activeScenarioId, 
     const scenarioIds = sensCompareIds.length ? sensCompareIds : [activeScenarioId];
     const multi = scenarioIds.length > 1;
 
+    // How many of the runs behind the curves and the tornado actually settled
+    // (roadmap 0.7.10, 0.7.12): a point from a run that did not settle is
+    // where the run stopped, not an equilibrium.
+    const health = { total: 0, notSettled: 0, slow: 0 };
+    const tally = (r) => {
+      health.total += 1;
+      const st = assessRun(r, settings).status;
+      if (st === "slow") health.slow += 1;
+      else if (st !== "settled") health.notSettled += 1;
+    };
     const curveData = steps.map((v) => {
       const row = { input: v };
       scenarioIds.forEach((scId) => {
@@ -8326,6 +8442,7 @@ function SensitivityAnalysisTab({ concepts, edges, scenarios, activeScenarioId, 
         const locks = { ...(base?.lockedConcepts || {}), [sensInput]: v };
         const sc = { ...base, initialOverrides: { ...base?.initialOverrides, [sensInput]: v }, lockedConcepts: locks, timing: timingWithout(base?.timing, sensInput) };
         const r = simulate(concepts, edges, sc, settings);
+        tally(r);
         sensOutputs.forEach((outId) => {
           row[multi ? `${outId}__${scId}` : outId] = round2(r.final[outId]);
         });
@@ -8354,12 +8471,14 @@ function SensitivityAnalysisTab({ concepts, edges, scenarios, activeScenarioId, 
       const baseLocks = { ...(baseSc?.lockedConcepts || {}) };
       const scLo = { ...baseSc, initialOverrides: { ...baseSc?.initialOverrides, [c.id]: sensMin }, lockedConcepts: { ...baseLocks, [c.id]: sensMin }, timing: timingWithout(baseSc?.timing, c.id) };
       const scHi = { ...baseSc, initialOverrides: { ...baseSc?.initialOverrides, [c.id]: sensMax }, lockedConcepts: { ...baseLocks, [c.id]: sensMax }, timing: timingWithout(baseSc?.timing, c.id) };
-      const lo = simulate(concepts, edges, scLo, settings).final[primaryOutput] ?? 0;
-      const hi = simulate(concepts, edges, scHi, settings).final[primaryOutput] ?? 0;
+      const rLo = simulate(concepts, edges, scLo, settings), rHi = simulate(concepts, edges, scHi, settings);
+      tally(rLo); tally(rHi);
+      const lo = rLo.final[primaryOutput] ?? 0;
+      const hi = rHi.final[primaryOutput] ?? 0;
       return { name: c.name, low: round2(lo), high: round2(hi), impact: round2(hi - lo) };
     }).sort((a, b) => Math.abs(b.impact) - Math.abs(a.impact)).slice(0, 12);
 
-    setResult({ curveData, elasticity, tornado, scenarioIds, multi, primaryOutput, outputs: [...sensOutputs], inputId: sensInput, setup: { min: sensMin, max: sensMax, steps: sensSteps, compareIds: [...sensCompareIds] }, __modelVersion: modelVersion });
+    setResult({ curveData, elasticity, tornado, scenarioIds, multi, primaryOutput, outputs: [...sensOutputs], inputId: sensInput, setup: { min: sensMin, max: sensMax, steps: sensSteps, compareIds: [...sensCompareIds] }, health, __record: runRecord(settings), __modelVersion: modelVersion });
   };
   const isStale = !!result && result.__modelVersion !== modelVersion;
 
@@ -8596,6 +8715,21 @@ function SensitivityAnalysisTab({ concepts, edges, scenarios, activeScenarioId, 
             </div>
           </FoldableBox>
 
+          {result.health && (result.health.notSettled > 0 || result.health.slow > 0) && (
+            <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 flex items-start gap-2" role="note">
+              <AlertTriangle size={14} className="shrink-0 mt-0.5" aria-hidden="true" />
+              <p>
+                {result.health.notSettled > 0 && (getLang() === "nl"
+                  ? `${result.health.notSettled} van de ${result.health.total} runs achter deze resultaten kwamen niet tot rust; die punten zijn waar de run stopte, geen evenwicht. `
+                  : `${result.health.notSettled} of the ${result.health.total} runs behind these results did not settle; those points are where the run stopped, not an equilibrium. `)}
+                {result.health.slow > 0 && (getLang() === "nl"
+                  ? `${result.health.slow} runs haalden de drempel terwijl ze nog langzaam bewogen. `
+                  : `${result.health.slow} runs met the threshold while still drifting slowly. `)}
+                {tr("Check the curves with a smaller convergence threshold and a higher iteration limit before reporting them.")}
+              </p>
+            </div>
+          )}
+          {result.__record && <RunSettingsStrip record={result.__record} current={settings} />}
           <MethodPanel
             fold
             stats={[
@@ -8607,6 +8741,12 @@ function SensitivityAnalysisTab({ concepts, edges, scenarios, activeScenarioId, 
               },
               { label: tr("Transfer function / λ"), value: transferFunctionLabel(settings) },
               ...lagStats(edges),
+              ...(result.health ? [{
+                label: tr("Runs that settled cleanly"),
+                value: `${result.health.total - result.health.notSettled - result.health.slow} of ${result.health.total}`,
+                tone: result.health.notSettled ? "warn" : undefined,
+                hint: tr("Runs that stopped at the iteration limit, cycled or diverged give points that are not equilibria. Runs that met the threshold while still drifting are counted separately."),
+              }] : []),
               {
                 label: tr("Tornado entries shown"),
                 value: `${result.tornado.length} of ${Math.max(0, concepts.length - 1)}`,
@@ -9090,7 +9230,14 @@ function BaselineEquilibriumTab({
   const run = () => setResult({
     ...simulate(concepts, edges, { ...cleanBaselineScenario, initialOverrides: customInit ? initVector : {} }, runSettings),
     __modelVersion: modelVersion, __initKey: initKey, __initMode: customInit ? "custom" : "model",
+    __record: runRecord(runSettings, { startFrom: customInit ? "custom" : "model" }),
   });
+  // Convergence status with a check for runs that met the threshold while
+  // still drifting (src/runDiagnostics.js). Uses the settings the result was
+  // produced with, when it has them.
+  const diag = useMemo(() => (result?.series
+    ? assessRun(result, result.__record?.settings || runSettings, { drivers: unheldDrivers(concepts, edges, cleanBaselineScenario) })
+    : null), [result, runSettings, concepts, edges, cleanBaselineScenario]);
   const modelChanged = !!result && result.__modelVersion !== modelVersion;
   const initChanged = !!result && !modelChanged && result.__initKey !== undefined && result.__initKey !== initKey;
   const isStale = modelChanged || initChanged;
@@ -9403,6 +9550,7 @@ function BaselineEquilibriumTab({
               <span className="text-xs text-neutral-700">{result.converged ? `after ${result.iterationsRun} iteration${result.iterationsRun === 1 ? "" : "s"}` : `stopped after ${result.iterationsRun} iterations`} &middot; {stability.status}</span>
             </div>
             <p className="text-xs text-neutral-900 mt-1.5">{equilibriumExplanation}</p>
+            {diag?.status === "slow" && <div className="mt-2"><RunStatusNote diag={diag} /></div>}
             {(() => {
               const moves = concepts.map((c) => ({ c, v: result.final[c.id] ?? 0, d: (result.final[c.id] ?? 0) - (usedInit?.[c.id] ?? 0) }));
               const up = moves.filter((m) => m.v > 0.05).length, down = moves.filter((m) => m.v < -0.05).length;
@@ -9419,6 +9567,9 @@ function BaselineEquilibriumTab({
                 </div>
               );
             })()}
+            <div className="mt-3">
+              <RunSettingsStrip record={result.__record} current={runSettings} startLabel={result.__initMode === "custom" ? tr("custom starting values") : tr("the model's starting values")} />
+            </div>
           </div>
 
           <div className="bg-white rounded-lg border border-slate-200 p-4">
@@ -9438,6 +9589,15 @@ function BaselineEquilibriumTab({
             <div ref={convergencePanelsRef} data-chart="baseline-convergence" className="overflow-x-auto">
               <ConvergenceChart series={result.series} concepts={concepts} converged={result.converged} diverged={result.diverged} iterationsRun={result.iterationsRun} linear={effectiveSquash === "linear"} layout={convLayout} />
             </div>
+            <details className="mt-3 group">
+              <summary className="cursor-pointer text-sm font-semibold text-neutral-900 flex items-center gap-1"><ChevronRight size={14} className="group-open:rotate-90 transition-transform" />{tr("Step through the run, iteration by iteration")}</summary>
+              <p className="text-[14px] text-neutral-600 mt-1 mb-2">{tr("The value of every concept at one iteration, and how much it changed in that step. Iterations are steps of the calculation, not units of time.")}</p>
+              <IterationStepper
+                series={result.series}
+                concepts={[...concepts].sort((a, b) => moduleKey(a.category).localeCompare(moduleKey(b.category)) || a.name.localeCompare(b.name))}
+                colorOf={(c) => categoryStyle(c.category).border}
+              />
+            </details>
           </div>
 
           <div className="bg-white rounded-lg border border-slate-200 p-4">
@@ -14670,6 +14830,23 @@ function SpaghettiEngineApp() {
     setSelected((s) => (s?.id === id ? null : s));
   };
   const moveConcept = useCallback((id, pos) => setConcepts((cs) => cs.map((c) => (c.id === id ? { ...c, position: pos } : c))), []);
+  // Several cards at once (a multi-selection dropped after a drag): one update.
+  const moveConcepts = useCallback((posById) => setConcepts((cs) => cs.map((c) => (posById.has(c.id) ? { ...c, position: posById.get(c.id) } : c))), []);
+  // Deletes several concepts and their relationships in one step, with one notice.
+  const removeConcepts = (ids) => {
+    const set = new Set(ids);
+    if (!set.size) return;
+    const removedEdgeIds = edges.filter((e) => set.has(e.source) || set.has(e.target)).map((e) => e.id);
+    showToast(getLang() === "nl"
+      ? `${set.size} concepten verwijderd${removedEdgeIds.length ? `, met ${removedEdgeIds.length} relatie${removedEdgeIds.length === 1 ? "" : "s"}` : ""}.`
+      : `Deleted ${set.size} concepts${removedEdgeIds.length ? ` and ${removedEdgeIds.length} relationship${removedEdgeIds.length === 1 ? "" : "s"}` : ""}.`);
+    setConcepts((cs) => cs.filter((c) => !set.has(c.id)));
+    setEdges((es) => es.filter((e) => !set.has(e.source) && !set.has(e.target)));
+    let ss = scenarios;
+    ids.forEach((id) => { ss = pruneScenarioOverrides(ss, { removedConceptId: id, removedEdgeIds }); });
+    setScenarios(ss);
+    setSelected(null);
+  };
   // Moves a set of concepts by the same offset (dragging a folded module).
   const translateConcepts = useCallback((ids, dx, dy) => {
     const set = new Set(ids);
@@ -14863,7 +15040,7 @@ function SpaghettiEngineApp() {
     const next = {};
     ids.forEach((id) => {
       const sc = scenarios.find((s) => s.id === id);
-      if (sc) next[id] = simulate(aConcepts, aEdges, sc, settings);
+      if (sc) next[id] = { ...simulate(aConcepts, aEdges, sc, settings), __record: runRecord(settings, { scenario: sc }) };
     });
     setResults(next);
     setResultsSignatureAtRun(resultsSimSignature);
@@ -15781,7 +15958,7 @@ function SpaghettiEngineApp() {
           <NetworkTab
             concepts={focusMode ? concepts : aConcepts} edges={focusMode ? edges : aEdges} selected={selected} setSelected={setSelected}
             updateConcept={updateConcept} updateEdge={updateEdge} removeConcept={removeConcept} removeEdge={removeEdge}
-            moveConcept={moveConcept} addConceptAt={addConceptAt} createEdge={createEdge} applyBulkPositions={applyBulkPositions}
+            moveConcept={moveConcept} moveConcepts={moveConcepts} removeConcepts={removeConcepts} addConceptAt={addConceptAt} createEdge={createEdge} applyBulkPositions={applyBulkPositions}
             commitHistory={commitHistory} undo={undo} redo={redo} canUndo={historyView.canUndo} canRedo={historyView.canRedo}
             copyConcept={copyConcept} pasteConcept={pasteConcept} hasClipboard={!!clipboard}
             hasRun={Object.keys(results).length > 0}
@@ -16053,6 +16230,39 @@ function SpaghettiEngineApp() {
                     <span>Not run yet: {notYetRun.map((id) => `"${comparisonNames[id]}"`).join(", ")}. Click Run simulation to include {notYetRun.length === 1 ? "it" : "them"}.</span>
                   </div>
                 )}
+                    {(() => {
+                      // Status, content and settings of every compared run, so
+                      // differences in configuration are disclosed rather than
+                      // hidden (roadmap 0.7.11, 0.7.13; risk "comparisons are misleading").
+                      const rows = ["baseline", ...comparedIds].filter((id) => results[id]);
+                      const records = rows.map((id) => results[id].__record).filter(Boolean);
+                      const mixed = settingDifferences(records);
+                      return (
+                        <div className="mb-3 space-y-2">
+                          <table className="w-full text-xs" data-run-overview data-no-table-tools>
+                            <thead><tr className="text-left text-neutral-600"><th className="font-medium">{tr("Run")}</th><th className="font-medium">{tr("What it changes")}</th><th className="font-medium">{tr("Status")}</th></tr></thead>
+                            <tbody>
+                              {rows.map((id) => {
+                                const sc = scenarios.find((x) => x.id === id);
+                                const d = assessRun(results[id], results[id].__record?.settings || settings, { drivers: unheldDrivers(aConcepts, aEdges, sc) });
+                                return (
+                                  <tr key={id}>
+                                    <td className="pr-2 font-medium text-neutral-900">{comparisonNames[id] || id}</td>
+                                    <td className="pr-2 text-neutral-700">{sc ? describeChanges(countScenarioChanges(sc)) : ""}</td>
+                                    <td><RunStatusChip diag={d} /></td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                          <p className="text-[13px] text-neutral-600">{tr("Scenarios in this tool change start values, held concepts, timing and weights only. They never change the map's structure or the simulation settings, so every run here uses the same concepts, relationships and settings.")}</p>
+                          {mixed.length > 0 && (
+                            <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">{tr("These runs were not all produced with the same settings:")} {mixed.map(([k, label, vals]) => `${tr(label)} (${[...new Set(vals)].join(", ")})`).join("; ")}. {tr("Run them again together before comparing.")}</p>
+                          )}
+                          <RunSettingsStrip record={results.baseline?.__record} current={settings} />
+                        </div>
+                      );
+                    })()}
                     <p className="text-[14px] text-neutral-600 mb-2">{comparisonMode === "change" ? tr("One panel per scenario: how far each concept ends above (right) or below (left) where it ends in the baseline.") : tr("One panel per scenario: where each concept settles.")} Concepts are coloured by module; hatched bars are concepts the scenario holds fixed.</p>
                     <div ref={comparisonFigRef} data-chart="scenario-comparison" className="overflow-x-auto">
                       <ScenarioComparisonFigure
