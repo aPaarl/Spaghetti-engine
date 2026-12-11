@@ -7,6 +7,8 @@ import {
   BarChart3, LayoutGrid, GitBranch, Shuffle, Activity, FlaskConical, TrendingUp,
   Eye, EyeOff, Route, Layers, Waypoints, PanelLeftClose, Search, Dices, Sparkles, FolderOpen, Pencil, CopyPlus, FilePlus, Compass, CheckCircle2, Circle, Presentation, Hourglass, Minus,
   Merge, ArrowRight, Users, Database, Flag, FileText, Printer, AlertTriangle,
+  AlignStartVertical, AlignCenterVertical, AlignEndVertical, AlignStartHorizontal, AlignCenterHorizontal, AlignEndHorizontal,
+  AlignHorizontalDistributeCenter, AlignVerticalDistributeCenter, Magnet, Pause, StepBack, StepForward,
 } from "lucide-react";
 import {
   LineChart, Line, BarChart, Bar, Cell, LabelList, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RTooltip,
@@ -16,8 +18,11 @@ import {
   ReactFlow, ReactFlowProvider, Background, Controls, MiniMap,
   Handle, Position, BaseEdge, EdgeLabelRenderer, getBezierPath, getSmoothStepPath,
   MarkerType, useReactFlow, useInternalNode, useStore, useConnection,
-  useUpdateNodeInternals, useNodesInitialized,
+  useUpdateNodeInternals, useNodesInitialized, ViewportPortal, Panel, useStoreApi,
 } from "@xyflow/react";
+import { RunOverview, IterationExplorer, RunSettingsPanel } from "./SimulationDashboard.jsx";
+import { settingsSnapshot, describeSettings, runStatus, statusLabel, responseShape, responseShapeText } from "./simulationReport.js";
+import { alignRects, distributeRects, gridRects, snapToGuides, snapToGrid, findFreeSpot } from "./canvasEditing.js";
 import { FCM_LAYOUT_MODES, runFcmLayout } from "./layout/fcmLayout.js";
 // ELK (layered layout) and ExcelJS (workbook export) are large and only
 // needed on demand, so they are loaded the first time they are used. This
@@ -5023,6 +5028,60 @@ function NetworkTabInner({
   }, []);
   const rf = useReactFlow();
 
+  // ==== several cards at once, snapping, nudging (0.7 phase 2) ==============
+  // `selected` (app state) is the one element the Inspector shows. A box drag
+  // or Shift/Ctrl+click can select more concepts; they are kept here, and
+  // only while there are two or more (one is just `selected`). Dragging one
+  // of them moves them all, and the selection bar lines them up.
+  const [multiSel, setMultiSel] = useState(() => new Set());
+  const multiSelRef = useRef(multiSel);
+  multiSelRef.current = multiSel;
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
+  useEffect(() => {
+    // anything else selected (a relationship, nothing, a concept outside the
+    // group) ends the group selection
+    setMultiSel((prev) => (!prev.size || (selected?.kind === "concept" && prev.has(selected.id)) ? prev : new Set()));
+  }, [selected]);
+  // Alignment guides while dragging (on by default; hold Alt to place freely)
+  // and an optional 20-unit grid. Remembered per browser.
+  const [snapPrefs, setSnapPrefsState] = useState(() => {
+    try { return { guides: localStorage.getItem("se.network.snapGuides") !== "0", grid: localStorage.getItem("se.network.snapGrid") === "1" }; } catch { return { guides: true, grid: false }; }
+  });
+  const setSnapPref = useCallback((key, on) => {
+    setSnapPrefsState((p) => ({ ...p, [key]: on }));
+    try { localStorage.setItem(key === "guides" ? "se.network.snapGuides" : "se.network.snapGrid", on ? "1" : "0"); } catch { /* storage unavailable */ }
+  }, []);
+  const snapPrefsRef = useRef(snapPrefs);
+  snapPrefsRef.current = snapPrefs;
+  const altHeldRef = useRef(false);
+  useEffect(() => {
+    const on = (e) => { altHeldRef.current = e.altKey; };
+    const off = () => { altHeldRef.current = false; };
+    window.addEventListener("keydown", on); window.addEventListener("keyup", on); window.addEventListener("blur", off);
+    return () => { window.removeEventListener("keydown", on); window.removeEventListener("keyup", on); window.removeEventListener("blur", off); };
+  }, []);
+  // The guide lines drawn while a dragged card lines up with others.
+  const [guides, setGuides] = useState(null);
+  const guidesKeyRef = useRef("");
+  const showGuides = useCallback((g) => {
+    const key = g ? g.map((x) => `${x.axis}${Math.round(x.at)}`).join("|") : "";
+    if (key === guidesKeyRef.current) return;
+    guidesKeyRef.current = key;
+    setGuides(g);
+  }, []);
+  // A card's box in flow coordinates: its measured size on screen, or an
+  // estimate from its name before it has been drawn.
+  const figureStyleRef = useRef(figureStyle);
+  figureStyleRef.current = figureStyle;
+  const rectOf = useCallback((id, pos) => {
+    const n = rf.getInternalNode(id);
+    const c = conceptsRef.current.find((x) => x.id === id);
+    const p = pos || c?.position || n?.internals?.positionAbsolute || { x: 0, y: 0 };
+    const est = (!n?.measured?.width || !n?.measured?.height) ? estimateNodeSize(c?.name, figureStyleRef.current) : null;
+    return { id, x: p.x, y: p.y, w: n?.measured?.width || est.w, h: n?.measured?.height || est.h };
+  }, [rf]);
+
   // Hovering a node highlights only its own connections and recedes
   // everything else — the single biggest help for "which arrows belong to
   // this box" on a model with hundreds of overlapping relationships, without
@@ -5387,8 +5446,8 @@ function NetworkTabInner({
       // drawing a brand new relationship — see isConnecting in ConceptNode.
       reconnectDragActive: !!dragReconnect,
     },
-    selected: selected?.kind === "concept" && selected.id === c.id,
-  })), [displayConcepts, dragPos, animPositions, present, selected, hasRun, figureStyle, selectedEdgeNodeIds, pinnedTargetsByNode, pinnedSourcesByNode, fadedNodeIds, dragReconnect]);
+    selected: multiSel.has(c.id) || (selected?.kind === "concept" && selected.id === c.id),
+  })), [displayConcepts, dragPos, animPositions, present, selected, multiSel, hasRun, figureStyle, selectedEdgeNodeIds, pinnedTargetsByNode, pinnedSourcesByNode, fadedNodeIds, dragReconnect]);
 
   const rfNodesRaw = useMemo(() => [
     ...frames.map((f) => ({
@@ -5732,9 +5791,48 @@ function NetworkTabInner({
   // 0.2 s. It also makes the drag a proper single undo step: history is
   // committed with the position from before the drag.
   const dragPosRef = useRef(null);
+  const groupSelectAtRef = useRef(0);
+  const rfStore = useStoreApi();
   const onNodesChange = useCallback((changes) => {
     let dragMoved = false;
     const dropped = [];
+    const nudged = [];
+    const selectOn = [], selectOff = [];
+    // Snapping: the first card being dragged is lined up with the cards
+    // around it (and/or the grid), and every dragged card gets the same
+    // offset, so a group keeps its shape.
+    const dragging = changes.filter((ch) => ch.type === "position" && ch.dragging === true && ch.position && !isModuleNodeId(ch.id) && !isFrameNodeId(ch.id));
+    let dx = 0, dy = 0;
+    if (dragging.length) {
+      const prefs = snapPrefsRef.current;
+      let g = null;
+      if (!altHeldRef.current && (prefs.guides || prefs.grid)) {
+        const lead = dragging[0];
+        const moving = rectOf(lead.id, lead.position);
+        let snappedX = false, snappedY = false;
+        if (prefs.guides) {
+          const ids = new Set(dragging.map((ch) => ch.id));
+          const zoom = rf.getZoom() || 1;
+          const reach = 1200;
+          const others = [];
+          conceptsRef.current.forEach((c) => {
+            if (ids.has(c.id) || !c.position) return;
+            if (Math.abs(c.position.x - moving.x) > reach || Math.abs(c.position.y - moving.y) > reach) return;
+            others.push(rectOf(c.id));
+          });
+          const sg = snapToGuides(moving, others, 6 / zoom);
+          dx = sg.dx; dy = sg.dy; g = sg.guides.length ? sg.guides : null;
+          snappedX = sg.guides.some((x) => x.axis === "x");
+          snappedY = sg.guides.some((x) => x.axis === "y");
+        }
+        if (prefs.grid) {
+          const q = snapToGrid({ x: moving.x, y: moving.y }, 20);
+          if (!snappedX) dx = q.x - moving.x;
+          if (!snappedY) dy = q.y - moving.y;
+        }
+      }
+      showGuides(g);
+    }
     changes.forEach((ch) => {
       if (ch.type === "position") {
         if (isModuleNodeId(ch.id)) {
@@ -5744,20 +5842,20 @@ function NetworkTabInner({
           const mn = moduleNodesRef.current.get(ch.id);
           if (mn && translateConcepts) {
             const k = overviewScaleRef.current || 1;
-            const dx = (ch.position.x - mn.position.x) / k, dy = (ch.position.y - mn.position.y) / k;
-            if (dx || dy) translateConcepts(mn.memberIds, dx, dy);
+            const mdx = (ch.position.x - mn.position.x) / k, mdy = (ch.position.y - mn.position.y) / k;
+            if (mdx || mdy) translateConcepts(mn.memberIds, mdx, mdy);
           }
         } else if (!isFrameNodeId(ch.id)) {
           if (ch.dragging === true && ch.position) {
             if (!dragPosRef.current) dragPosRef.current = new Map();
-            dragPosRef.current.set(ch.id, ch.position);
+            dragPosRef.current.set(ch.id, { x: ch.position.x + dx, y: ch.position.y + dy });
             dragMoved = true;
           } else if (ch.dragging === false) {
-            const pos = ch.position || dragPosRef.current?.get(ch.id);
+            const pos = dragPosRef.current?.get(ch.id) || ch.position;
             if (pos) dropped.push([ch.id, pos]);
           } else if (ch.position) {
-            // moved without a drag (arrow keys): straight into the model
-            moveConcept(ch.id, ch.position);
+            // moved without a drag (arrow keys on a focused card)
+            nudged.push([ch.id, ch.position]);
           }
         }
         // Drag start/end only — setIsDragging is a no-op when the value is
@@ -5769,26 +5867,69 @@ function NetworkTabInner({
         if (isFrameNodeId(ch.id)) return;
         const kind = isModuleNodeId(ch.id) ? "module" : "concept";
         const id = kind === "module" ? ch.id.slice(MODULE_PREFIX.length) : ch.id;
+        if (kind === "concept") (ch.selected ? selectOn : selectOff).push(id);
         if (ch.selected) setSelected({ kind, id });
         else setSelected((s) => (s?.kind === kind && s.id === id ? null : s));
       } else if (ch.type === "remove") {
         if (!isModuleNodeId(ch.id) && !isFrameNodeId(ch.id)) removeConcept(ch.id);
       }
     });
+    if (selectOn.length > 1) groupSelectAtRef.current = performance.now();
+    if (selectOn.length || selectOff.length) {
+      const cur = selectedRef.current;
+      setMultiSel((prev) => {
+        const next = new Set(prev.size ? prev : cur?.kind === "concept" ? [cur.id] : []);
+        selectOff.forEach((id) => next.delete(id));
+        selectOn.forEach((id) => next.add(id));
+        return next.size >= 2 ? next : (prev.size ? new Set() : prev);
+      });
+    }
     if (dropped.length) {
-      commitHistory(); // the model still holds the positions from before the drag
-      dropped.forEach(([id, pos]) => moveConcept(id, pos));
+      // one undo step for the whole drag, however many cards moved
+      applyBulkPositions(dropped.map(([id, position]) => ({ id, position })));
       dropped.forEach(([id]) => dragPosRef.current?.delete(id));
       if (!dragPosRef.current?.size) dragPosRef.current = null;
       setDragPos(dragPosRef.current ? new Map(dragPosRef.current) : null);
+      showGuides(null);
     } else if (dragMoved) {
       setDragPos(new Map(dragPosRef.current));
     }
-  }, [moveConcept, commitHistory, setSelected, removeConcept, translateConcepts]);
+    // a burst of key presses within 1.5 s is one undo step
+    if (nudged.length) applyBulkPositions(nudged.map(([id, position]) => ({ id, position })), "nudge");
+  }, [applyBulkPositions, setSelected, removeConcept, translateConcepts, rectOf, rf, showGuides]);
+
+  // Lines up, spreads or tidies the selected concepts (selection bar).
+  const arrangeSelection = useCallback((how) => {
+    const rects = [...multiSelRef.current].map((id) => rectOf(id)).filter(Boolean);
+    let m;
+    if (how.startsWith("align:")) m = alignRects(rects, how.slice(6));
+    else if (how === "spread:x") m = distributeRects(rects, "x");
+    else if (how === "spread:y") m = distributeRects(rects, "y");
+    else m = gridRects(rects);
+    if (!m.size) return;
+    applyBulkPositions([...m].map(([id, position]) => ({ id, position })));
+  }, [rectOf, applyBulkPositions]);
+  const deleteSelection = useCallback(() => {
+    const ids = [...multiSelRef.current];
+    if (!ids.length) return;
+    commitHistory();
+    ids.forEach((id) => removeConcept(id));
+    setMultiSel(new Set());
+    setSelected(null);
+  }, [commitHistory, removeConcept, setSelected]);
+  const zoomToSelection = useCallback(() => {
+    const ids = [...multiSelRef.current];
+    if (ids.length) rf.fitView({ nodes: ids.map((id) => ({ id })), padding: 0.3, duration: 300, maxZoom: FIT_MAX_ZOOM });
+  }, [rf]);
 
   const onEdgesChange = useCallback((changes) => {
+    // A box drag also selects the relationships between the cards it catches;
+    // those must not take the selection away from the cards (the Inspector
+    // shows one element, and the cards are what is being moved).
+    const boxed = !!rfStore.getState().userSelectionActive || performance.now() - groupSelectAtRef.current < 250 || changes.filter((ch) => ch.type === "select" && ch.selected).length > 1;
     changes.forEach((ch) => {
       const kind = String(ch.id).startsWith("agg:") ? "aggregate" : "edge";
+      if (ch.type === "select" && ch.selected && boxed) return;
       if (ch.type === "select") {
         if (ch.selected) setSelected({ kind, id: ch.id });
         else setSelected((s) => (s?.kind === kind && s.id === ch.id ? null : s));
@@ -5796,7 +5937,7 @@ function NetworkTabInner({
         removeEdge(ch.id);
       }
     });
-  }, [setSelected, removeEdge]);
+  }, [setSelected, removeEdge, rfStore]);
 
   const onConnect = useCallback((params) => {
     if (isModuleNodeId(params.source) || isModuleNodeId(params.target)) return;
@@ -5818,12 +5959,13 @@ function NetworkTabInner({
 
   // Add concept (toolbar) puts the new card in the middle of what is on
   // screen, nudged off any card already there, so it is never added out of view.
+  // The nearest spot where a new card overlaps no card already there, using
+  // the cards' real sizes; repeated additions next to one card stack in a column.
   const freeSpotNear = useCallback((pos) => {
-    const taken = (p) => concepts.some((o) => o.position && Math.abs(o.position.x - p.x) < 150 && Math.abs(o.position.y - p.y) < 60);
-    let p = { ...pos };
-    for (let i = 0; i < 12 && taken(p); i++) p = { x: pos.x + ((i % 3) - 1) * 40, y: pos.y + 70 * Math.ceil((i + 1) / 2) * (i % 2 ? -1 : 1) };
-    return p;
-  }, [concepts]);
+    const size = estimateNodeSize("New concept", figureStyle);
+    const rects = concepts.filter((o) => o.position).map((o) => rectOf(o.id, o.position));
+    return findFreeSpot(rects, { x: pos.x, y: pos.y, w: size.w, h: size.h }, { gap: 28 });
+  }, [concepts, rectOf, figureStyle]);
   const addConceptInView = useCallback(() => {
     const r = wrapperRef.current?.getBoundingClientRect();
     const centre = r ? rf.screenToFlowPosition({ x: r.left + r.width / 2, y: r.top + r.height / 2 }) : { x: 300, y: 200 };
@@ -5854,6 +5996,7 @@ function NetworkTabInner({
   // is still missing, or what can be done with the current selection.
   const buildHint = (() => {
     if (!concepts.length) return null;
+    if (multiSel.size >= 2) return tr("Drag one of the selected cards to move them together, or line them up with the bar above the map. Arrow keys nudge them (Shift: further); Esc ends the selection.");
     if (selected?.kind === "edge") return tr("Set in the Inspector whether this relationship increases or decreases the other concept, and how strongly.");
     if (concepts.length === 1) return tr("Add a second concept: double-click an empty spot, or select the concept and use New effect or New cause in the Inspector.");
     if (!edges.length) return tr("Connect two concepts: drag from a dot on the edge of one card onto another card, or select a concept and use Connect in the Inspector.");
@@ -5942,7 +6085,32 @@ function NetworkTabInner({
       if (e.code === "Space" && !isTyping()) { setSpaceHeld(true); }
       if (isTyping()) return;
       const mod = e.ctrlKey || e.metaKey;
-      if ((e.key === "Delete" || e.key === "Backspace") && (selected?.kind === "concept" || selected?.kind === "edge")) {
+      const group = multiSelRef.current;
+      const inCanvas = !document.activeElement || document.activeElement === document.body || !!wrapperRef.current?.contains(document.activeElement);
+      const onCard = !!document.activeElement?.closest?.(".react-flow__node");
+      if ((e.key === "Delete" || e.key === "Backspace") && group.size >= 2) {
+        e.preventDefault();
+        deleteSelection();
+      } else if (mod && e.key.toLowerCase() === "a" && inCanvas) {
+        // select every concept on the map
+        e.preventDefault();
+        const ids = conceptsRef.current.map((c) => c.id).filter((id) => !!rf.getInternalNode(id));
+        if (ids.length >= 2) { setMultiSel(new Set(ids)); setSelected({ kind: "concept", id: ids[0] }); }
+        else if (ids.length === 1) setSelected({ kind: "concept", id: ids[0] });
+      } else if (e.key === "Escape" && (group.size || selected)) {
+        setMultiSel(new Set()); setSelected(null);
+      } else if (e.key.startsWith("Arrow") && inCanvas && !onCard && (group.size >= 2 || selected?.kind === "concept")) {
+        // nudge the selected cards; Shift moves further (a focused card is
+        // moved by React Flow itself, see onNodesChange)
+        e.preventDefault();
+        const step = (e.shiftKey ? 5 : 1) * (snapPrefsRef.current.grid ? 20 : 10);
+        const ddx = e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
+        const ddy = e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
+        const ids = group.size >= 2 ? [...group] : [selected.id];
+        const moved = ids.map((id) => conceptsRef.current.find((c) => c.id === id)).filter((c) => c?.position)
+          .map((c) => ({ id: c.id, position: { x: c.position.x + ddx, y: c.position.y + ddy } }));
+        if (moved.length) applyBulkPositions(moved, "nudge");
+      } else if ((e.key === "Delete" || e.key === "Backspace") && (selected?.kind === "concept" || selected?.kind === "edge")) {
         e.preventDefault();
         commitHistory();
         if (selected.kind === "concept") removeConcept(selected.id);
@@ -5975,7 +6143,7 @@ function NetworkTabInner({
     // updates per second, not just one), that's a lot of listener churn
     // firing on every animation frame for the full duration of every drag.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected, commitHistory, removeConcept, removeEdge, copyConcept, pasteConcept, hasClipboard, undo, redo]);
+  }, [selected, commitHistory, removeConcept, removeEdge, copyConcept, pasteConcept, hasClipboard, undo, redo, deleteSelection, applyBulkPositions, rf, setSelected]);
 
   // Shift+wheel = horizontal pan instead of zoom (captured before RF's own
   // wheel-zoom handler runs).
@@ -6533,6 +6701,9 @@ function NetworkTabInner({
                 <MenuChoice checked={edgeStyle === "orthogonal"} onClick={() => setEdgeStyle("orthogonal")} label={tr("Right angles")} hint={tr("Horizontal and vertical segments")} />
                 <MenuChoice checkbox checked={!hideEdgeLabels} onClick={() => setHideEdgeLabels((v) => !v)} label={tr("Show weights")} hint={tr("The number on each relationship")} />
                 <MenuChoice checkbox checked={showMiniMap} onClick={() => setShowMiniMap(!showMiniMap)} label={tr("Overview map")} hint={tr("A small map of the whole model in the corner")} />
+                <p className="px-3 pt-1.5 pb-0.5 text-[14px] font-semibold uppercase tracking-wide text-neutral-600">{tr("Moving cards")}</p>
+                <MenuChoice checkbox checked={snapPrefs.guides} onClick={() => setSnapPref("guides", !snapPrefs.guides)} label={tr("Alignment guides")} hint={tr("A dragged card lines up with the cards around it; hold Alt to place it freely")} />
+                <MenuChoice checkbox checked={snapPrefs.grid} onClick={() => setSnapPref("grid", !snapPrefs.grid)} label={tr("Snap to grid")} hint={tr("Cards land on a 20-point grid")} />
                 {setCollapsedModules && moduleKeysInView.length >= 2 && (
                   <>
                     <p className="px-3 pt-1.5 pb-0.5 text-[14px] font-semibold uppercase tracking-wide text-neutral-600">{tr("Modules")}</p>
@@ -6704,6 +6875,7 @@ function NetworkTabInner({
               nodesConnectable={!present}
               elementsSelectable={!present}
               selectionOnDrag={!spaceHeld && !present && !coarsePointer}
+              multiSelectionKeyCode={["Shift", "Control", "Meta"]}
               deleteKeyCode={null}
               zoomOnDoubleClick={false}
               zoomOnScroll
@@ -6716,6 +6888,41 @@ function NetworkTabInner({
               {!figureStyle && <Background gap={18} size={1} />}
               {!present && <Controls showInteractive={false} />}
               <ZoomCssVar targetRef={wrapperRef} />
+              {guides && (
+                <ViewportPortal>
+                  <svg width={1} height={1} style={{ position: "absolute", left: 0, top: 0, overflow: "visible", pointerEvents: "none", zIndex: 1000 }} aria-hidden="true">
+                    {guides.map((g, i) => (g.axis === "x"
+                      ? <line key={i} x1={g.at} x2={g.at} y1={g.from} y2={g.to} stroke="#e11d74" strokeWidth={1} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+                      : <line key={i} y1={g.at} y2={g.at} x1={g.from} x2={g.to} stroke="#e11d74" strokeWidth={1} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />))}
+                  </svg>
+                </ViewportPortal>
+              )}
+              {multiSel.size >= 2 && !present && (
+                <Panel position="top-center">
+                  <div role="toolbar" aria-label={tr("Selected concepts")} className="flex items-center gap-0.5 rounded-md border border-slate-300 bg-white/95 shadow-md px-1.5 py-1 text-xs text-neutral-900">
+                    <span className="px-1.5 font-semibold whitespace-nowrap">{tr("{n} selected", { n: multiSel.size })}</span>
+                    <span className="w-px h-5 bg-slate-200 mx-0.5" />
+                    {[
+                      ["align:left", AlignStartVertical, tr("Align left edges")],
+                      ["align:hcenter", AlignCenterVertical, tr("Align centres (vertical line)")],
+                      ["align:right", AlignEndVertical, tr("Align right edges")],
+                      ["align:top", AlignStartHorizontal, tr("Align top edges")],
+                      ["align:vmiddle", AlignCenterHorizontal, tr("Align middles (horizontal line)")],
+                      ["align:bottom", AlignEndHorizontal, tr("Align bottom edges")],
+                      ["spread:x", AlignHorizontalDistributeCenter, tr("Spread evenly from left to right (3 or more)")],
+                      ["spread:y", AlignVerticalDistributeCenter, tr("Spread evenly from top to bottom (3 or more)")],
+                      ["grid", LayoutGrid, tr("Tidy into a grid")],
+                    ].map(([how, Icon, label]) => (
+                      <button key={how} onClick={() => arrangeSelection(how)} disabled={how.startsWith("spread") && multiSel.size < 3}
+                        className="p-1.5 rounded hover:bg-slate-100 disabled:opacity-35" title={label} aria-label={label}><Icon size={15} /></button>
+                    ))}
+                    <span className="w-px h-5 bg-slate-200 mx-0.5" />
+                    <button onClick={zoomToSelection} className="p-1.5 rounded hover:bg-slate-100" title={tr("Zoom to the selected concepts")} aria-label={tr("Zoom to the selected concepts")}><Search size={15} /></button>
+                    <button onClick={deleteSelection} className="p-1.5 rounded hover:bg-red-50 text-red-700" title={tr("Delete the selected concepts (Delete)")} aria-label={tr("Delete the selected concepts (Delete)")}><Trash2 size={15} /></button>
+                    <button onClick={() => { setMultiSel(new Set()); setSelected(null); }} className="p-1.5 rounded hover:bg-slate-100" title={tr("End the selection (Esc)")} aria-label={tr("End the selection (Esc)")}><X size={15} /></button>
+                  </div>
+                </Panel>
+              )}
               {showMiniMap && !present && <MiniMap pannable zoomable nodeColor={(n) => (n.type === "moduleFrame" ? "transparent" : n.type === "module" ? categoryStyle(n.data?.categoryValue).border : categoryStyle(n.data?.concept?.category).bg)} className="!bg-white" />}
             </ReactFlow>
           </ErrorBoundary>
@@ -8309,6 +8516,9 @@ function SensitivityAnalysisTab({ concepts, edges, scenarios, activeScenarioId, 
     const scenarioIds = sensCompareIds.length ? sensCompareIds : [activeScenarioId];
     const multi = scenarioIds.length > 1;
 
+    // Points where a run did not settle: its value there is where the run
+    // stopped, not a steady state, so the curve is flagged at that point.
+    const unsettled = [];
     const curveData = steps.map((v) => {
       const row = { input: v };
       scenarioIds.forEach((scId) => {
@@ -8326,6 +8536,7 @@ function SensitivityAnalysisTab({ concepts, edges, scenarios, activeScenarioId, 
         const locks = { ...(base?.lockedConcepts || {}), [sensInput]: v };
         const sc = { ...base, initialOverrides: { ...base?.initialOverrides, [sensInput]: v }, lockedConcepts: locks, timing: timingWithout(base?.timing, sensInput) };
         const r = simulate(concepts, edges, sc, settings);
+        if (!r.converged) unsettled.push({ input: v, scenarioId: scId, kind: runStatus(r, settings.convergenceThreshold ?? 0.001).kind });
         sensOutputs.forEach((outId) => {
           row[multi ? `${outId}__${scId}` : outId] = round2(r.final[outId]);
         });
@@ -8343,6 +8554,7 @@ function SensitivityAnalysisTab({ concepts, edges, scenarios, activeScenarioId, 
         id: outId, name: concepts.find((c) => c.id === outId)?.name,
         min: round2(Math.min(...vals)), max: round2(Math.max(...vals)),
         elasticity: round2((last - first) / inputRange),
+        shape: responseShape(vals),
       };
     });
 
@@ -8354,12 +8566,15 @@ function SensitivityAnalysisTab({ concepts, edges, scenarios, activeScenarioId, 
       const baseLocks = { ...(baseSc?.lockedConcepts || {}) };
       const scLo = { ...baseSc, initialOverrides: { ...baseSc?.initialOverrides, [c.id]: sensMin }, lockedConcepts: { ...baseLocks, [c.id]: sensMin }, timing: timingWithout(baseSc?.timing, c.id) };
       const scHi = { ...baseSc, initialOverrides: { ...baseSc?.initialOverrides, [c.id]: sensMax }, lockedConcepts: { ...baseLocks, [c.id]: sensMax }, timing: timingWithout(baseSc?.timing, c.id) };
-      const lo = simulate(concepts, edges, scLo, settings).final[primaryOutput] ?? 0;
-      const hi = simulate(concepts, edges, scHi, settings).final[primaryOutput] ?? 0;
-      return { name: c.name, low: round2(lo), high: round2(hi), impact: round2(hi - lo) };
-    }).sort((a, b) => Math.abs(b.impact) - Math.abs(a.impact)).slice(0, 12);
+      const rLo = simulate(concepts, edges, scLo, settings), rHi = simulate(concepts, edges, scHi, settings);
+      const lo = rLo.final[primaryOutput] ?? 0;
+      const hi = rHi.final[primaryOutput] ?? 0;
+      return { name: c.name, low: round2(lo), high: round2(hi), impact: round2(hi - lo), settled: rLo.converged && rHi.converged };
+    }).sort((a, b) => Math.abs(b.impact) - Math.abs(a.impact));
+    const tornadoAll = tornado.length;
+    const tornadoUnsettled = tornado.filter((d) => !d.settled).map((d) => d.name);
 
-    setResult({ curveData, elasticity, tornado, scenarioIds, multi, primaryOutput, outputs: [...sensOutputs], inputId: sensInput, setup: { min: sensMin, max: sensMax, steps: sensSteps, compareIds: [...sensCompareIds] }, __modelVersion: modelVersion });
+    setResult({ curveData, elasticity, tornado: tornado.slice(0, 12), tornadoAll, tornadoUnsettled, unsettled, settingsUsed: settingsSnapshot(settings), scenarioIds, multi, primaryOutput, outputs: [...sensOutputs], inputId: sensInput, setup: { min: sensMin, max: sensMax, steps: sensSteps, compareIds: [...sensCompareIds] }, __modelVersion: modelVersion });
   };
   const isStale = !!result && result.__modelVersion !== modelVersion;
 
@@ -8480,6 +8695,28 @@ function SensitivityAnalysisTab({ concepts, edges, scenarios, activeScenarioId, 
                   {strong.length > 1 && <> {strong.length} of {ranked.length} respond strongly (they move by 0.2 or more).</>}
                   {weak.length > 0 && weak.length < ranked.length && <> {weak.map((w) => w.name).join(", ")} {weak.length === 1 ? "hardly responds" : "hardly respond"}.</>}
                 </p>
+                {ranked.some((r) => r.shape && r.shape !== "flat") && (
+                  <ul className="mt-2 text-xs text-neutral-900 list-disc pl-5 space-y-0.5">
+                    {ranked.filter((r) => r.shape && r.shape !== "flat").map((r) => (
+                      <li key={r.id}><strong>{r.name}</strong> {responseShapeText(r.shape)}{r.shape === "threshold" || r.shape === "reverses" ? <span className="text-neutral-700"> {tr("- the elasticity (average slope) hides this, so read the curve.")}</span> : "."}</li>
+                    ))}
+                  </ul>
+                )}
+                {(result.unsettled?.length > 0) && (
+                  <p className="mt-2 text-xs text-amber-900 flex items-start gap-1.5" role="note">
+                    <AlertTriangle size={13} className="shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>{tr("At {n} of {m} points of the sweep the run did not settle within {k} iterations (at {where}). There the curve shows where the run stopped, not a steady state.", {
+                      n: result.unsettled.length, m: result.curveData.length * (result.scenarioIds?.length || 1), k: result.settingsUsed?.maxIterations ?? settings.maxIterations ?? 100,
+                      where: [...new Set(result.unsettled.map((u) => u.input))].slice(0, 6).join(", ") + (new Set(result.unsettled.map((u) => u.input)).size > 6 ? ", ..." : ""),
+                    })}</span>
+                  </p>
+                )}
+                {result.settingsUsed && (
+                  <p className="mt-2 text-[13px] text-neutral-700">
+                    {tr("Settings used:")} {describeSettings(result.settingsUsed).map((r) => `${r.label} ${r.value}`).join("; ")}.
+                    {" "}{tr("{n} values from {a} to {b}.", { n: result.curveData.length, a: result.setup?.min, b: result.setup?.max })}
+                  </p>
+                )}
               </div>
             );
           })()}
@@ -8514,6 +8751,12 @@ function SensitivityAnalysisTab({ concepts, edges, scenarios, activeScenarioId, 
               <div ref={tornadoRef}>
                 <RankedBars rows={result.tornado.map((d) => ({ name: d.name, value: d.impact }))} axisLabel={`Change in ${concepts.find((c) => c.id === result.primaryOutput)?.name} between the low and the high end`} />
               </div>
+              {(result.tornadoAll > result.tornado.length || result.tornadoUnsettled?.length > 0) && (
+                <p className="mt-2 text-[13px] text-neutral-700">
+                  {result.tornadoAll > result.tornado.length && tr("{n} weaker concepts are not shown; the Impact ranking under Advanced results lists the 12 strongest with their numbers.", { n: result.tornadoAll - result.tornado.length })}
+                  {result.tornadoUnsettled?.length > 0 && <> {tr("For {names} at least one of the two runs did not settle, so its bar compares where the runs stopped.", { names: result.tornadoUnsettled.slice(0, 5).join(", ") + (result.tornadoUnsettled.length > 5 ? ", ..." : "") })}</>}
+                </p>
+              )}
             </div>
 
           <FoldableBox storageKey="se.fold.sensitivityAdvanced" title={tr("Advanced results")} icon={FlaskConical} summary={tr("The elasticity metrics, the impact ranking and the full response table.")}>
@@ -8521,7 +8764,7 @@ function SensitivityAnalysisTab({ concepts, edges, scenarios, activeScenarioId, 
             <div className="bg-white rounded-lg border border-slate-200 p-4">
               <div className="flex items-center justify-between mb-2">
                 <h4 className="text-sm font-semibold">{tr("Elasticity metrics")}</h4>
-                <Btn variant="outline" onClick={() => downloadCSV([["Output", "Min", "Max", "Elasticity"], ...result.elasticity.map((e) => [e.name, e.min, e.max, e.elasticity])], "sensitivity-elasticity.csv")}><Download size={13} />{tr("Export CSV")}</Btn>
+                <Btn variant="outline" onClick={() => downloadCSV([["Output", "Min", "Max", "Elasticity", "Shape"], ...result.elasticity.map((e) => [e.name, e.min, e.max, e.elasticity, e.shape || ""])], "sensitivity-elasticity.csv")}><Download size={13} />{tr("Export CSV")}</Btn>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-xs border-collapse">
@@ -8530,7 +8773,8 @@ function SensitivityAnalysisTab({ concepts, edges, scenarios, activeScenarioId, 
                       <th className="py-1.5 pr-3 font-medium" title={tr("Average slope of the output across the full swept input range: (output at max input − output at min input) / (max input − min input).")}>{tr("Output")} <HelpCircle size={10} className="inline text-neutral-500" /></th>
                       <th className="py-1.5 pr-3 font-medium text-right">{tr("Min")}</th>
                       <th className="py-1.5 pr-3 font-medium text-right">{tr("Max")}</th>
-                      <th className="py-1.5 pr-0 font-medium text-right">{tr("Elasticity")}</th>
+                      <th className="py-1.5 pr-3 font-medium text-right">{tr("Elasticity")}</th>
+                      <th className="py-1.5 pr-0 font-medium" title={tr("How the output responds over the range: steadily, mostly in one part (a threshold), or up in one part and down in another.")}>{tr("Shape of the response")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -8539,7 +8783,8 @@ function SensitivityAnalysisTab({ concepts, edges, scenarios, activeScenarioId, 
                         <td className="py-1.5 pr-3 align-top">{e.name}</td>
                         <td className="py-1.5 pr-3 font-mono text-right tabular-nums">{e.min}</td>
                         <td className="py-1.5 pr-3 font-mono text-right tabular-nums">{e.max}</td>
-                        <td className="py-1.5 pr-0 font-mono text-right tabular-nums font-semibold">{e.elasticity}</td>
+                        <td className="py-1.5 pr-3 font-mono text-right tabular-nums font-semibold">{e.elasticity}</td>
+                        <td className="py-1.5 pr-0">{e.shape ? responseShapeText(e.shape) : ""}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -14326,6 +14571,10 @@ function SpaghettiEngineApp() {
   // this. null before the first run, when there's nothing yet to be stale.
   const [resultsSignatureAtRun, setResultsSignatureAtRun] = useState(null);
   const [results, setResults] = useState({});
+  // The settings the comparison runs used (for the dashboard), and the run
+  // the others are compared with (the baseline unless the user picks another).
+  const [runMeta, setRunMeta] = useState(null);
+  const [comparisonRef, setComparisonRef] = useState("baseline");
   const resultsStale = resultsSignatureAtRun !== null && resultsSignatureAtRun !== resultsSimSignature && Object.keys(results).length > 0;
   // Lifted out of BaselineEquilibriumTab / SensitivityAnalysisTab /
   // TransitionPointAnalysisTab (each used to keep its computed result in
@@ -14684,8 +14933,8 @@ function SpaghettiEngineApp() {
   // layout result contains only those; replacing the array with it would
   // have silently deleted every concept outside the current view. Concepts
   // not in the layout keep exactly the position they had.
-  const applyBulkPositions = useCallback((updatedConcepts) => {
-    commitHistory();
+  const applyBulkPositions = useCallback((updatedConcepts, historyKey = null) => {
+    commitHistory(historyKey);
     const nextPos = new Map(updatedConcepts.map((c) => [c.id, c.position]));
     setConcepts((cs) => cs.map((c) => (nextPos.has(c.id) ? { ...c, position: nextPos.get(c.id) } : c)));
   }, [commitHistory]);
@@ -14866,6 +15115,7 @@ function SpaghettiEngineApp() {
       if (sc) next[id] = simulate(aConcepts, aEdges, sc, settings);
     });
     setResults(next);
+    setRunMeta({ settings: settingsSnapshot(settings), at: Date.now() });
     setResultsSignatureAtRun(resultsSimSignature);
     const activeResult = next[activeScenarioId] || next["baseline"];
     if (activeResult) {
@@ -14876,6 +15126,7 @@ function SpaghettiEngineApp() {
   const resetActivation = () => {
     setConcepts((cs) => cs.map((c) => ({ ...c, currentValue: c.initialValue })));
     setResults({});
+    setRunMeta(null);
     setResultsSignatureAtRun(null);
   };
 
@@ -14907,6 +15158,11 @@ function SpaghettiEngineApp() {
     return names;
   }, [comparedIds, scenarios]);
   const notYetRun = comparedIds.filter((id) => !results[id]);
+  // The runs on the dashboard, coloured as in the comparison charts.
+  const dashRuns = useMemo(() => ["baseline", ...comparedIds].map((id, i) => ({
+    id, name: comparisonNames[id], result: results[id], color: i === 0 ? "#6b7280" : SCENARIO_COLORS[(i - 1) % SCENARIO_COLORS.length],
+  })), [comparedIds, comparisonNames, results]);
+  const refId = comparisonRef !== "baseline" && comparedIds.includes(comparisonRef) && results[comparisonRef] ? comparisonRef : "baseline";
 
   // ==== import / export ======================================================
   const exportModel = () => {
@@ -14957,9 +15213,12 @@ function SpaghettiEngineApp() {
     const ids = ["baseline", ...comparedIds];
     const header = ["Concept", ...ids.map((id) => comparisonNames[id] || id)];
     const rows = aConcepts.map((c) => [
-      c.name, ...ids.map((id) => results[id]?.final?.[c.id] !== undefined ? round2(results[id].final[c.id]) : ""),
+      csvCell(c.name), ...ids.map((id) => results[id]?.final?.[c.id] !== undefined ? round2(results[id].final[c.id]) : ""),
     ]);
-    const csv = [header, ...rows].map((r) => r.join(",")).join("\n");
+    // how each run ended, and the settings all of them used (0.7 phase 2)
+    const status = ["How the run ended", ...ids.map((id) => csvCell(results[id] ? statusLabel(runStatus(results[id], settings.convergenceThreshold ?? 0.001)) : "not run"))];
+    const settingRows = describeSettings(runMeta?.settings || settingsSnapshot(settings)).map((r) => [csvCell(`Setting: ${r.label}`), csvCell(r.value)]);
+    const csv = [header.map(csvCell), ...rows, [], status, ...settingRows].map((r) => r.join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -16035,7 +16294,7 @@ function SpaghettiEngineApp() {
                   <h3 className="font-semibold text-sm">{tr("Scenario comparison")}</h3>
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="inline-flex border border-slate-300 rounded overflow-hidden text-xs" role="group" aria-label={tr("What the bars show")}>
-                      <button onClick={() => setComparisonMode("change")} className={`px-2 py-1 ${comparisonMode === "change" ? "bg-slate-900 text-white" : "bg-white hover:bg-slate-50"}`}>{tr("Change vs baseline")}</button>
+                      <button onClick={() => setComparisonMode("change")} className={`px-2 py-1 ${comparisonMode === "change" ? "bg-slate-900 text-white" : "bg-white hover:bg-slate-50"}`}>{refId === "baseline" ? tr("Change vs baseline") : tr("Change vs {name}", { name: comparisonNames[refId] })}</button>
                       <button onClick={() => setComparisonMode("state")} className={`px-2 py-1 border-l border-slate-300 ${comparisonMode === "state" ? "bg-slate-900 text-white" : "bg-white hover:bg-slate-50"}`}>{tr("End state")}</button>
                     </div>
                     <FigureExportButton targetRef={comparisonFigRef} baseName="scenario-comparison" title={tr("Scenario comparison")} subtitle={`${comparisonMode === "change" ? tr("Change relative to the baseline") : tr("End state")}: ${comparedIds.map((id) => comparisonNames[id]).join(", ")}`} disabled={!Object.keys(results).length} />
@@ -16053,16 +16312,46 @@ function SpaghettiEngineApp() {
                     <span>Not run yet: {notYetRun.map((id) => `"${comparisonNames[id]}"`).join(", ")}. Click Run simulation to include {notYetRun.length === 1 ? "it" : "them"}.</span>
                   </div>
                 )}
-                    <p className="text-[14px] text-neutral-600 mb-2">{comparisonMode === "change" ? tr("One panel per scenario: how far each concept ends above (right) or below (left) where it ends in the baseline.") : tr("One panel per scenario: where each concept settles.")} Concepts are coloured by module; hatched bars are concepts the scenario holds fixed.</p>
+                    <div className="mb-3">
+                      <RunOverview runs={dashRuns} referenceId={refId} concepts={aConcepts} threshold={settings.convergenceThreshold ?? 0.001} />
+                    </div>
+                    <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+                      <label className="flex items-center gap-1.5 text-neutral-800">
+                        {tr("Compare with")}
+                        <select value={refId} onChange={(e) => setComparisonRef(e.target.value)} className="text-xs border border-slate-300 rounded px-1.5 py-1" aria-label={tr("The run the others are compared with")}>
+                          {["baseline", ...comparedIds].filter((id) => results[id]).map((id) => <option key={id} value={id}>{comparisonNames[id]}</option>)}
+                        </select>
+                      </label>
+                      <span className="text-neutral-600">{tr("Pick a scenario to compare two scenarios with each other instead of with the baseline.")}</span>
+                    </div>
+                    <p className="text-[14px] text-neutral-600 mb-2">{comparisonMode === "change" ? tr("One panel per run: how far each concept ends above (right) or below (left) where it ends in {name}.", { name: comparisonNames[refId] }) : tr("One panel per scenario: where each concept settles.")} {tr("Concepts are coloured by module; hatched bars are concepts the scenario holds fixed.")}</p>
                     <div ref={comparisonFigRef} data-chart="scenario-comparison" className="overflow-x-auto">
                       <ScenarioComparisonFigure
-                        concepts={aConcepts} baseline={results.baseline} mode={comparisonMode}
-                        panels={comparedIds.map((id) => ({ id, name: comparisonNames[id], result: results[id], held: scenarios.find((x) => x.id === id)?.lockedConcepts || {} }))}
+                        concepts={aConcepts} baseline={results[refId]} mode={comparisonMode} referenceName={refId === "baseline" ? "" : `"${comparisonNames[refId]}"`}
+                        panels={(comparisonMode === "change" ? ["baseline", ...comparedIds].filter((id) => id !== refId) : comparedIds).map((id) => ({ id, name: comparisonNames[id], result: results[id], held: scenarios.find((x) => x.id === id)?.lockedConcepts || {} }))}
                       />
                     </div>
                   </>
                 )}
               </div>
+            )}
+
+            {/* ===== 2b. Iteration by iteration, and the settings behind the results (0.7 phase 2) ===== */}
+            {comparedIds.length > 0 && Object.keys(results).length > 0 && (
+              <FoldableBox storageKey="se.fold.scenarioIterations" defaultOpen title={tr("Iteration by iteration")} icon={Activity}
+                summary={tr("Step through the runs: how each concept moves and whether the runs settle.")}>
+                <div className="bg-white rounded-lg border border-slate-200 p-4">
+                  <IterationExplorer runs={dashRuns.filter((r) => r.result)} concepts={aConcepts} settings={runMeta?.settings || settings} />
+                </div>
+              </FoldableBox>
+            )}
+            {comparedIds.length > 0 && Object.keys(results).length > 0 && (
+              <FoldableBox storageKey="se.fold.scenarioSettings" defaultOpen title={tr("Settings and starting values behind these results")} icon={SlidersHorizontal}
+                summary={tr("The simulation settings every run used, and what each scenario changes.")}>
+                <div className="bg-white rounded-lg border border-slate-200 p-4">
+                  <RunSettingsPanel runs={dashRuns.filter((r) => r.result)} ranWith={runMeta?.settings || null} currentSettings={settings} scenarios={scenarios} concepts={aConcepts} edges={aEdges} />
+                </div>
+              </FoldableBox>
             )}
 
             {/* ===== 3. Advanced results ===== */}

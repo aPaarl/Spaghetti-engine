@@ -393,7 +393,7 @@ export function SteadyStateBars({ concepts, final, initial = {}, fontSize = 12, 
 // ---- scenario comparison ---------------------------------------------------------------
 
 // panels: [{ id, name, result, held: { conceptId: value } }]; baseline: the baseline result.
-export function ScenarioComparisonFigure({ concepts, panels, baseline, mode = "change", fontSize = 12, title = "" }) {
+export function ScenarioComparisonFigure({ concepts, panels, baseline, mode = "change", fontSize = 12, title = "", referenceName = "" }) {
   const [ref, boxW] = useBoxWidth();
   const fs = fontSize;
   const colors = moduleColorMap(concepts);
@@ -427,7 +427,7 @@ export function ScenarioComparisonFigure({ concepts, panels, baseline, mode = "c
   return (
     <div ref={ref} className="w-full">
     <svg width={W} height={H} style={{ display: "block" }} fontFamily={FONT} role="img"
-      aria-label="Each concept's change against the baseline, one panel per scenario">
+      aria-label={`Each concept's change against ${referenceName || "the baseline"}, one panel per scenario`}>
       <defs>
         <pattern id="se-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <rect width="6" height="6" fill="#ffffff" />
@@ -478,7 +478,7 @@ export function ScenarioComparisonFigure({ concepts, panels, baseline, mode = "c
         );
       })}
       <text x={labelW + (W - labelW) / 2} y={top + plotH + fs * 2.9} fontSize={fs * 0.95} textAnchor="middle" fill={INK}>
-        {mode === "change" ? "Change relative to the baseline (activation, -1 to +1 scale)" : "End state of each scenario (activation, -1 to +1 scale)"}
+        {mode === "change" ? `Change relative to ${referenceName || "the baseline"} (activation, -1 to +1 scale)` : "End state of each scenario (activation, -1 to +1 scale)"}
       </text>
       <g fontSize={fs * 0.85} fill={INK}>
         {legendItems.map((it) => (
