@@ -168,7 +168,7 @@ function AudiencePage({ id, onBack, onSwitch, onOpenTab, onOpenGuide, onOpenGame
   );
 }
 
-export default function AboutTab({ onOpenTab, onOpenGuide, onOpenGame, onOpenCombine, onOpenWorkshop }) {
+export default function AboutTab({ onOpenTab, onOpenGuide, onOpenGame, onOpenCombine, onOpenWorkshop, onOpenExample }) {
   const [copied, setCopied] = useState(false);
   const [audience, setAudience] = useState(null);
   const showAudience = (id) => { setAudience(id); setTimeout(() => document.querySelector(".se-about")?.scrollIntoView({ block: "start" }), 0); };
@@ -214,6 +214,15 @@ export default function AboutTab({ onOpenTab, onOpenGuide, onOpenGame, onOpenCom
                 <BookOpen size={16} /> {tr("Read the documentation")}
               </a>
             </div>
+            {onOpenExample && (
+              <p className="text-[15px] text-slate-700">
+                {tr("New to fuzzy cognitive maps?")}{" "}
+                <button onClick={onOpenExample} className="font-semibold text-lagoon-700 hover:text-lagoon-900 underline underline-offset-2" title={tr("Opens a small local food system map as a new model, with illustrative values, so you can see how a finished map looks and try a simulation.")}>
+                  {tr("Open an example model")}
+                </button>{" "}
+                {tr("and run it before you build your own.")}
+              </p>
+            )}
             <button onClick={onOpenWorkshop} className="inline-flex items-center gap-2 text-[15px] font-semibold text-coral-600 hover:text-coral-700">
               <Users size={17} /> {tr("Running a workshop? Prepare it here")} <ArrowRight size={15} />
             </button>
