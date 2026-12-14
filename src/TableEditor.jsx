@@ -296,7 +296,7 @@ export function TableEditor({ data, onClose }) {
   const sortable = s.cols;
 
   return (
-    <div className="fixed inset-0 z-[90] bg-ink/50 flex items-center justify-center p-3" role="dialog" aria-label={tr("Edit and export table")} data-table-editor onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-[90] bg-ink/50 flex items-center justify-center p-3" role="dialog" aria-modal="true" aria-label={tr("Edit and export table")} data-table-editor onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-6xl max-h-[94vh] flex flex-col overflow-hidden">
         <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-200">
           <Table2 size={18} className="text-lagoon-700" />
@@ -317,7 +317,7 @@ export function TableEditor({ data, onClose }) {
                 {s.cols.map((c, k) => (
                   <li key={c.i} className="flex items-center gap-1.5">
                     <input type="checkbox" checked={c.on} onChange={(e) => setCol(k, { on: e.target.checked })} className="accent-lagoon-700" aria-label={`Show ${c.name}`} />
-                    <input className={`${input} py-0.5 ${c.on ? "" : "text-neutral-400"}`} value={c.name} onChange={(e) => setCol(k, { name: e.target.value })} />
+                    <input className={`${input} py-0.5 ${c.on ? "" : "text-neutral-500"}`} value={c.name} onChange={(e) => setCol(k, { name: e.target.value })} />
                     <button onClick={() => moveCol(k, -1)} disabled={k === 0} className="p-0.5 rounded text-neutral-600 hover:bg-slate-100 disabled:opacity-30" title={tr("Move up")}><ChevronUp size={15} /></button>
                     <button onClick={() => moveCol(k, 1)} disabled={k === s.cols.length - 1} className="p-0.5 rounded text-neutral-600 hover:bg-slate-100 disabled:opacity-30" title={tr("Move down")}><ChevronDown size={15} /></button>
                   </li>

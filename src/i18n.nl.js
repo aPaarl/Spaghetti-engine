@@ -2180,5 +2180,10 @@ const NL = {
   "Its text has been kept aside and is not overwritten. Download it to repair it, or to send it to us; a copy you exported earlier can be opened with Import JSON.": "De tekst ervan is apart bewaard en wordt niet overschreven. Download hem om hem te herstellen of naar ons te sturen; een kopie die u eerder exporteerde, kunt u openen met Import JSON.",
   "The kept text could not be read from this browser.": "De bewaarde tekst kon niet uit deze browser worden gelezen.",
   "Download the damaged copy": "Download de beschadigde kopie",
+  // 0.7 phase 4
+  "Weight, from -1 to 1": "Gewicht, van -1 tot 1",
+  "Skip to main content": "Naar de hoofdinhoud",
+  "Compare {name}": "{name} vergelijken",
+  "Edit this scenario": "Dit scenario bewerken",
 };
 export default NL;

@@ -1463,31 +1463,104 @@ function Btn({ children, onClick, variant = "default", disabled, title, classNam
   );
 }
 
+// Keyboard handling for every modal dialog in the app (0.7.22, WCAG 2.1.2,
+// 2.4.3): when a dialog (role="dialog" aria-modal="true") opens, the focus
+// moves into it; Tab and Shift+Tab stay inside the top dialog; when it
+// closes, the focus goes back to where it was. The dialogs' own Escape
+// handlers work because the focus is now inside them. One manager for all
+// dialogs, so a new dialog gets this without code of its own.
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+function DialogFocusManager() {
+  useEffect(() => {
+    const stack = []; // [{ el, returnTo }]
+    const visible = (el) => el.getClientRects().length > 0;
+    const sync = () => {
+      for (let i = stack.length - 1; i >= 0; i--) {
+        if (!stack[i].el.isConnected) {
+          const [gone] = stack.splice(i, 1);
+          if (gone.returnTo?.isConnected && (!document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected)) gone.returnTo.focus();
+        }
+      }
+      document.querySelectorAll('[role="dialog"][aria-modal="true"]').forEach((el) => {
+        if (stack.some((d) => d.el === el)) return;
+        const returnTo = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+        stack.push({ el, returnTo });
+        if (!el.contains(document.activeElement)) {
+          const first = el.querySelector("[autofocus]") || [...el.querySelectorAll(FOCUSABLE)].find(visible);
+          if (first) first.focus(); else { el.setAttribute("tabindex", "-1"); el.focus(); }
+        }
+      });
+    };
+    const obs = new MutationObserver(sync);
+    obs.observe(document.body, { childList: true, subtree: true });
+    const onKey = (e) => {
+      if (e.key !== "Tab" || !stack.length) return;
+      const top = stack[stack.length - 1].el;
+      const list = [...top.querySelectorAll(FOCUSABLE)].filter(visible);
+      if (!list.length) { e.preventDefault(); return; }
+      const first = list[0], last = list[list.length - 1];
+      if (!top.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+      else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => { obs.disconnect(); document.removeEventListener("keydown", onKey, true); };
+  }, []);
+  return null;
+}
+
 // A small drop-down menu for the top bar: one button that opens a list
 // of actions. Closes on a click outside, on Escape, or after a choice.
+// Keyboard (WAI-ARIA menu button pattern, 0.7.22): Enter, Space or ArrowDown
+// opens it with the first action focused; arrow keys, Home and End move;
+// Escape closes it and puts the focus back on the button; Tab closes it.
 function TopBarMenu({ button, buttonClass, title, items, align = "right", footer = null, width = "w-80" }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
+  const buttonRef = useRef(null);
+  const menuRef = useRef(null);
+  const focusWanted = useRef(null); // "first" / "last" when opened from the keyboard
+  const menuItems = () => [...(menuRef.current?.querySelectorAll('[role="menuitem"]:not(:disabled)') || [])];
   useEffect(() => {
     if (!open) return;
     const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
-    const esc = (e) => { if (e.key === "Escape") setOpen(false); };
+    const esc = (e) => { if (e.key === "Escape") { setOpen(false); buttonRef.current?.focus(); } };
     document.addEventListener("mousedown", close);
     document.addEventListener("keydown", esc);
+    if (focusWanted.current) {
+      const list = menuItems();
+      (focusWanted.current === "last" ? list[list.length - 1] : list[0])?.focus();
+      focusWanted.current = null;
+    }
     return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", esc); };
   }, [open]);
+  const onButtonKey = (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); focusWanted.current = e.key === "ArrowUp" ? "last" : "first"; setOpen(true); if (open) menuItems()[e.key === "ArrowUp" ? menuItems().length - 1 : 0]?.focus(); }
+  };
+  const onMenuKey = (e) => {
+    const list = menuItems();
+    const at = list.indexOf(document.activeElement);
+    let to = -1;
+    if (e.key === "ArrowDown") to = (at + 1) % list.length;
+    else if (e.key === "ArrowUp") to = (at - 1 + list.length) % list.length;
+    else if (e.key === "Home") to = 0;
+    else if (e.key === "End") to = list.length - 1;
+    else if (e.key === "Tab") { setOpen(false); return; }
+    if (to >= 0) { e.preventDefault(); list[to]?.focus(); }
+  };
   return (
     <div ref={ref} className="relative min-w-0">
-      <button onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} title={title} className={buttonClass}>
+      <button ref={buttonRef} onClick={(e) => { if (!open && e.detail === 0) focusWanted.current = "first"; setOpen((o) => !o); }} onKeyDown={onButtonKey}
+        aria-haspopup="menu" aria-expanded={open} title={title} className={buttonClass}>
         {button}
       </button>
       {open && (
-        <div role="menu" className={`absolute ${align === "left" ? "left-0" : "right-0"} top-full mt-1.5 z-[70] ${width} max-w-[calc(100vw-1.5rem)] max-h-[calc(100vh-5rem)] overflow-auto rounded-lg border border-slate-200 bg-white text-neutral-900 shadow-xl py-1`}>
+        <div role="menu" ref={menuRef} onKeyDown={onMenuKey} aria-label={title} className={`absolute ${align === "left" ? "left-0" : "right-0"} top-full mt-1.5 z-[70] ${width} max-w-[calc(100vw-1.5rem)] max-h-[calc(100vh-5rem)] overflow-auto rounded-lg border border-slate-200 bg-white text-neutral-900 shadow-xl py-1`}>
           {items.map((it, i) => it.divider ? <div key={`d${i}`} className="my-1 border-t border-slate-100" /> : (
             <button
-              key={it.label} role="menuitem" disabled={it.disabled}
-              onClick={() => { setOpen(false); it.onClick(); }}
-              className="w-full flex items-start gap-2.5 px-3.5 py-2 text-left hover:bg-slate-50 disabled:opacity-40"
+              key={it.label} role="menuitem" disabled={it.disabled} tabIndex={-1}
+              onClick={() => { setOpen(false); buttonRef.current?.focus(); it.onClick(); }}
+              className="w-full flex items-start gap-2.5 px-3.5 py-2 text-left hover:bg-slate-50 focus:bg-slate-100 disabled:opacity-40"
             >
               <it.icon size={16} className="text-lagoon-700 mt-0.5 shrink-0" />
               <span>
@@ -1510,12 +1583,12 @@ function WeightSlider({ value, onChange }) {
     <div className="flex flex-col gap-1.5 w-full">
       <div className="flex items-center gap-2">
         <input
-          type="range" min={-1} max={1} step={0.05} value={value}
+          type="range" min={-1} max={1} step={0.05} value={value} aria-label={tr("Weight")} aria-valuetext={String(round2(value))}
           onChange={(e) => onChange(parseFloat(e.target.value))}
           className="w-full accent-lagoon-700"
         />
         <input
-          type="number" min={-1} max={1} step={0.05} value={round2(value)}
+          type="number" min={-1} max={1} step={0.05} value={round2(value)} aria-label={tr("Weight, from -1 to 1")}
           onChange={(e) => onChange(clamp(parseFloat(e.target.value) || 0))}
           className="w-16 text-xs font-mono text-right border border-slate-200 rounded px-1 py-0.5"
         />
@@ -6538,7 +6611,7 @@ function NetworkTabInner({
 
               <div className="flex items-center gap-3 pt-1">
                 <button onClick={() => copyConcept(c)} className="inline-flex items-center gap-1 text-xs text-neutral-700 hover:text-black"><Copy size={13} /> Copy (Ctrl+C)</button>
-                <button onClick={() => { commitHistory(); removeConcept(c.id); }} className="inline-flex items-center gap-1 text-xs text-red-500 hover:text-red-700"><Trash2 size={13} /> {tr("Delete")}</button>
+                <button onClick={() => { commitHistory(); removeConcept(c.id); }} className="inline-flex items-center gap-1 text-xs text-red-700 hover:text-red-800"><Trash2 size={13} /> {tr("Delete")}</button>
               </div>
             </div>
           );
@@ -6567,8 +6640,8 @@ function NetworkTabInner({
               <div>
                 <div className="text-xs text-neutral-700 mb-1">{tr("Effect")}</div>
                 <div className="grid grid-cols-2 border border-slate-300 rounded-md overflow-hidden text-xs">
-                  <button onClick={() => setWeight(magnitude)} aria-pressed={w > 0} className={`py-1.5 ${w > 0 ? "bg-green-600 text-white" : "bg-white text-neutral-900 hover:bg-green-50"}`}>{tr("Increases")} (+)</button>
-                  <button onClick={() => setWeight(-magnitude)} aria-pressed={w < 0} className={`py-1.5 border-l border-slate-300 ${w < 0 ? "bg-orange-600 text-white" : "bg-white text-neutral-900 hover:bg-orange-50"}`}>{tr("Decreases")} (&minus;)</button>
+                  <button onClick={() => setWeight(magnitude)} aria-pressed={w > 0} className={`py-1.5 ${w > 0 ? "bg-green-700 text-white" : "bg-white text-neutral-900 hover:bg-green-50"}`}>{tr("Increases")} (+)</button>
+                  <button onClick={() => setWeight(-magnitude)} aria-pressed={w < 0} className={`py-1.5 border-l border-slate-300 ${w < 0 ? "bg-orange-700 text-white" : "bg-white text-neutral-900 hover:bg-orange-50"}`}>{tr("Decreases")} (&minus;)</button>
                 </div>
                 <p className="text-[14px] text-neutral-600 mt-1">Increases: more {src?.name} leads to more {tgt?.name}. Decreases: more {src?.name} leads to less {tgt?.name}.</p>
               </div>
@@ -6628,7 +6701,7 @@ function NetworkTabInner({
                 >
                   <Shuffle size={13} /> Reverse direction
                 </button>
-                <button onClick={() => { commitHistory(); removeEdge(e.id); }} className="inline-flex items-center gap-1 text-xs text-red-500 hover:text-red-700">
+                <button onClick={() => { commitHistory(); removeEdge(e.id); }} className="inline-flex items-center gap-1 text-xs text-red-700 hover:text-red-800">
                   <Trash2 size={13} /> Delete relationship
                 </button>
               </div>
@@ -14336,6 +14409,7 @@ class AppCrashBoundary extends React.Component {
 export default function SpaghettiEngine() {
   return (
     <AppCrashBoundary>
+      <DialogFocusManager />
       <SpaghettiEngineApp />
       <FigureEditorHost />
       <TableToolsHost />
@@ -15780,6 +15854,11 @@ function SpaghettiEngineApp() {
 
   return (
     <div className="w-full h-full min-h-[100dvh] md:min-h-[600px] bg-white text-neutral-900 flex flex-col" style={{ fontFamily: "'Inter', system-ui, sans-serif" }}>
+      {/* Skip link (WCAG 2.4.1): the first Tab stop, visible only when focused. */}
+      <a href="#se-main" onClick={(e) => { e.preventDefault(); const m = document.getElementById("se-main"); m?.focus(); }}
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-lagoon-800 focus:shadow-lg">
+        {tr("Skip to main content")}
+      </a>
       {/* Top bar: the tool on the left, the open model beside it (one menu
           for switching, importing and exporting models), and on the right
           the Advanced switch and one Help menu (guide, game, documentation). */}
@@ -15875,7 +15954,7 @@ function SpaghettiEngineApp() {
       {restoreNotice && !gameMode && (
         <div className="flex items-center gap-2 px-3 sm:px-5 py-1.5 text-[14px] bg-lagoon-50 border-b border-lagoon-100 text-ink"
           title={`Opened from this browser${restored?.savedAt ? `, as saved on ${new Date(restored.savedAt).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : ""}. Analysis results are not saved, so re-run any analysis you need.`}>
-          <span className="min-w-0 truncate">{tr("Welcome back to")} <strong>{activeModelName}</strong> <span className="text-slate-500">({concepts.length} {concepts.length === 1 ? tr("concept") : tr("concepts")})</span></span>
+          <span className="min-w-0 truncate">{tr("Welcome back to")} <strong>{activeModelName}</strong> <span className="text-neutral-600">({concepts.length} {concepts.length === 1 ? tr("concept") : tr("concepts")})</span></span>
           <span className="ml-auto flex items-center gap-1.5 shrink-0">
             <button onClick={() => { setRestoreNotice(false); saveNow(); setLibraryOpen(true); }} className="px-2.5 py-0.5 rounded-full border border-lagoon-200 bg-white text-lagoon-800 hover:border-lagoon-400">{tr("Other model")}</button>
             <button onClick={() => newModel()} className="hidden sm:inline px-2.5 py-0.5 rounded-full border border-lagoon-200 bg-white text-lagoon-800 hover:border-lagoon-400">{tr("New model")}</button>
@@ -16114,7 +16193,7 @@ function SpaghettiEngineApp() {
           ><Info size={16} className="text-coral-700" />{tr("About & documentation")}</button>
         </div>
       </nav>
-      <main className="se-content flex-1 min-w-0 overflow-auto p-3 sm:p-5 bg-[#f5f7f7]" data-tone={activeGroup.tone || "about"}>
+      <main id="se-main" tabIndex={-1} className="se-content focus:outline-none flex-1 min-w-0 overflow-auto p-3 sm:p-5 bg-[#f5f7f7]" data-tone={activeGroup.tone || "about"}>
         <h1 className="sr-only">{(activeGroup.tabs.find((t) => t.id === tab) || activeGroup.tabs[0]).label}</h1>
         {/* A display error in one tab stays in that tab: the rest of the app,
             the tab bar, and the model are unaffected, and switching tabs
@@ -16240,18 +16319,32 @@ function SpaghettiEngineApp() {
 
               {/* the scenarios as tabs: click one to edit it, tick it to compare it */}
               <div className="flex flex-wrap items-center gap-2">
-                <div className="contents" role="tablist" aria-label={tr("Scenarios")}>
-                {scenarios.map((s) => {
+                {/* The tick box and the scenario button are siblings, not nested
+                    (WCAG 4.1.2: a control inside a control is not announced).
+                    Arrow keys move between the scenarios. */}
+                <div className="contents" role="group" aria-label={tr("Scenarios")}>
+                {scenarios.map((s, si) => {
                   const on = s.id === "baseline" || compareIds.includes(s.id);
                   const n = scenarioChanges(s).length;
+                  const active = activeScenarioId === s.id;
                   return (
-                    <div key={s.id} role="tab" aria-selected={activeScenarioId === s.id} tabIndex={0} onClick={() => setActiveScenarioId(s.id)}
-                      onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) { e.preventDefault(); setActiveScenarioId(s.id); } }}
-                      className={`flex items-center gap-1.5 rounded-full border pl-2 pr-3 py-1 cursor-pointer text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-lagoon-400 ${activeScenarioId === s.id ? "border-lagoon-600 bg-lagoon-50 text-lagoon-900" : "border-slate-300 bg-white text-neutral-900 hover:border-slate-400"}`}>
-                      <input type="checkbox" checked={on} disabled={s.id === "baseline"} onClick={(e) => e.stopPropagation()} onChange={() => toggleCompare(s.id)}
-                        title={s.id === "baseline" ? tr("The baseline is always compared") : tr("Include in the comparison")} aria-label={`Compare ${s.name}`} />
-                      <span className="font-medium">{s.id === "baseline" ? tr("Baseline") : (s.name || tr("Unnamed scenario"))}</span>
-                      {s.id !== "baseline" && <span className="text-[14px] text-neutral-600">{n} {n === 1 ? tr("change") : tr("changes")}</span>}
+                    <div key={s.id}
+                      className={`flex items-center gap-1.5 rounded-full border pl-2.5 pr-1 py-0.5 text-xs ${active ? "border-lagoon-600 bg-lagoon-50 text-lagoon-900" : "border-slate-300 bg-white text-neutral-900 hover:border-slate-400"}`}>
+                      <input type="checkbox" checked={on} disabled={s.id === "baseline"} onChange={() => toggleCompare(s.id)} className="w-4 h-4 shrink-0"
+                        title={s.id === "baseline" ? tr("The baseline is always compared") : tr("Include in the comparison")} aria-label={tr("Compare {name}", { name: s.id === "baseline" ? tr("Baseline") : (s.name || tr("Unnamed scenario")) })} />
+                      <button type="button" id={`se-sc-tab-${s.id}`} aria-pressed={active} title={tr("Edit this scenario")} onClick={() => setActiveScenarioId(s.id)}
+                        onKeyDown={(e) => {
+                          const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+                          const to = e.key === "Home" ? 0 : e.key === "End" ? scenarios.length - 1 : step ? (si + step + scenarios.length) % scenarios.length : -1;
+                          if (to < 0) return;
+                          e.preventDefault();
+                          setActiveScenarioId(scenarios[to].id);
+                          requestAnimationFrame(() => document.getElementById(`se-sc-tab-${scenarios[to].id}`)?.focus());
+                        }}
+                        className="flex items-center gap-1.5 rounded-full pl-1 pr-2 py-1 min-h-[24px] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-lagoon-400">
+                        <span className="font-medium">{s.id === "baseline" ? tr("Baseline") : (s.name || tr("Unnamed scenario"))}</span>
+                        {s.id !== "baseline" && <span className="text-[14px] text-neutral-600">{n} {n === 1 ? tr("change") : tr("changes")}</span>}
+                      </button>
                     </div>
                   );
                 })}
@@ -16280,7 +16373,7 @@ function SpaghettiEngineApp() {
                       </div>
                       <input value={activeScenario.description || ""} onChange={(e) => updateScenario(activeScenario.id, { description: e.target.value })}
                         placeholder={tr("What does this scenario stand for? (optional)")} aria-label={tr("Scenario description")}
-                        className="w-full text-xs border border-slate-200 rounded px-2 py-1 placeholder:text-neutral-400" />
+                        className="w-full text-xs border border-slate-200 rounded px-2 py-1 placeholder:text-neutral-500" />
                     </>
                   )}
 
