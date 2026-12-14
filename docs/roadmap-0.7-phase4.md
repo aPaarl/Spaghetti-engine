@@ -69,8 +69,8 @@ errors seen, and three things that were unclear.
   PDFs and manifest updated, Word files in share folder V0.7.0.
 - [ ] Netlify credits available for the deploy; live site checked after the push.
 
-## Left for later
+## After phase 4
 
-- Use the five kinds of ending in the analysis workbook and the Word report.
-- Unify the grey tones (slate and neutral) into one scale.
-- Undo for scenarios and settings.
+Done after phase 4 (branch roadmap-0.7-polish): the five kinds of ending in the workbook and the report;
+undo for scenarios and settings; one grey scale for text (neutral, with slate kept for surfaces and borders,
+and light slate on dark backgrounds); the usability test protocol (docs/usability-test-0.7.md).

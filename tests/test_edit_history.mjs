@@ -102,5 +102,26 @@ const named = (n) => [{ id: "c1", name: n }];
 ok(editKey("edge", "e1", { weight: 1, lag: 2 }) === editKey("edge", "e1", { lag: 0, weight: 0 }), "the key does not depend on the order of the patched fields");
 ok(editKey("edge", "e1", () => ({})) === "edge:e1", "a function patch gets a key for the whole relationship");
 
+// 10. Scenarios and settings are part of the snapshot (0.7).
+{
+  const sc0 = [{ id: "baseline", name: "Baseline" }], st0 = { maxIterations: 100 };
+  let model = { concepts: named("A"), edges: [], scenarios: sc0, settings: st0 }, h = emptyHistory();
+  const edit = (next, key, now) => { h = commit(h, model, key, now); model = { ...model, ...next }; };
+  edit({ scenarios: [...sc0, { id: "s1", name: "New" }] }, null, 1);
+  ok(h.past.length === 1, "adding a scenario is an undo step");
+  edit({ scenarios: model.scenarios.map((x) => (x.id === "s1" ? { ...x, name: "Ne" } : x)) }, editKey("scenario", "s1", { name: 1 }), 5000);
+  edit({ scenarios: model.scenarios.map((x) => (x.id === "s1" ? { ...x, name: "Nex" } : x)) }, editKey("scenario", "s1", { name: 1 }), 5500);
+  ok(h.past.length === 2, "typing a scenario name is one step");
+  edit({ settings: { maxIterations: 300 } }, "settings:maxIterations", 9000);
+  ok(h.past.length === 3, "changing a setting is a step");
+  let r = undo(h, model); h = r.history; model = r.restore;
+  ok(model.settings === st0 && model.scenarios.length === 2, "Undo restores the setting and leaves the scenarios");
+  r = undo(h, model); h = r.history; model = r.restore;
+  r = undo(h, model); h = r.history; model = r.restore;
+  ok(model.scenarios === sc0, "undoing every step removes the added scenario");
+  h = commit(h, model, null, 20000); h = commit(h, model, null, 30000);
+  ok(h.past.length === 1, "a commit with nothing changed is not recorded twice");
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

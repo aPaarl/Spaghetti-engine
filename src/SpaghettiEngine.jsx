@@ -21,7 +21,7 @@ import {
   useUpdateNodeInternals, useNodesInitialized, ViewportPortal, Panel, useStoreApi,
 } from "@xyflow/react";
 import { RunOverview, IterationExplorer, RunSettingsPanel } from "./SimulationDashboard.jsx";
-import { settingsSnapshot, describeSettings, runStatus, statusLabel, responseShape, responseShapeText, unheldDrivers } from "./simulationReport.js";
+import { settingsSnapshot, describeSettings, runStatus, statusLabel, statusExplain, responseShape, responseShapeText, unheldDrivers } from "./simulationReport.js";
 import { alignRects, distributeRects, gridRects, snapToGuides, snapToGrid, findFreeSpot } from "./canvasEditing.js";
 import { FCM_LAYOUT_MODES, runFcmLayout } from "./layout/fcmLayout.js";
 // ELK (layered layout) and ExcelJS (workbook export) are large and only
@@ -1447,7 +1447,7 @@ async function layoutHierarchical(concepts, edges, direction = "DOWN", figure = 
 // ============================================================================
 // Small shared UI bits
 // ============================================================================
-function Btn({ children, onClick, variant = "default", disabled, title, className = "" }) {
+function Btn({ children, onClick, variant = "default", disabled, title, className = "", ...rest }) {
   const base = "se-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-lagoon-400 focus-visible:ring-offset-1 disabled:opacity-40 disabled:cursor-not-allowed";
   const styles = {
     default: "bg-ink text-white shadow-sm hover:bg-lagoon-900 active:translate-y-px",
@@ -1457,7 +1457,7 @@ function Btn({ children, onClick, variant = "default", disabled, title, classNam
     accent: "bg-lagoon-700 text-white shadow-sm shadow-lagoon-900/20 hover:bg-lagoon-800 active:translate-y-px",
   };
   return (
-    <button title={title} disabled={disabled} onClick={onClick} className={`${base} ${styles[variant]} ${className}`}>
+    <button type="button" {...rest} title={title} disabled={disabled} onClick={onClick} className={`${base} ${styles[variant]} ${className}`}>
       {children}
     </button>
   );
@@ -1648,12 +1648,12 @@ function MethodPanel({ title = tr("Method & diagnostics"), stats = [], children,
     return (
       <div className="se-fold bg-white rounded-lg border border-slate-200">
         <button onClick={() => setShown(true)} aria-expanded={false} className="w-full flex items-center gap-3 px-4 py-3 text-left rounded-[14px] hover:bg-slate-50 transition-colors">
-          <span className="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0"><FlaskConical size={16} /></span>
+          <span className="w-8 h-8 rounded-lg bg-slate-100 text-neutral-700 flex items-center justify-center shrink-0"><FlaskConical size={16} /></span>
           <span className="min-w-0">
             <span className="se-display block text-[16.5px] font-semibold text-ink">{title}</span>
             <span className="block text-xs text-neutral-700 mt-0.5">{tr("How the results were computed, and how far to trust them")}</span>
           </span>
-          <span className="ml-auto shrink-0 inline-flex items-center gap-1 text-[14px] font-medium text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-full pl-2.5 pr-2 py-1">{tr("Show")}<ChevronRight size={13} /></span>
+          <span className="ml-auto shrink-0 inline-flex items-center gap-1 text-[14px] font-medium text-neutral-800 bg-slate-100 hover:bg-slate-200 rounded-full pl-2.5 pr-2 py-1">{tr("Show")}<ChevronRight size={13} /></span>
         </button>
       </div>
     );
@@ -1662,9 +1662,9 @@ function MethodPanel({ title = tr("Method & diagnostics"), stats = [], children,
     <div className="bg-white rounded-lg border border-slate-200 p-4">
       {fold ? (
         <button onClick={() => setShown(false)} aria-expanded className="w-full flex items-center gap-3 mb-3 text-left">
-          <span className="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0"><FlaskConical size={16} /></span>
+          <span className="w-8 h-8 rounded-lg bg-slate-100 text-neutral-700 flex items-center justify-center shrink-0"><FlaskConical size={16} /></span>
           <span className="se-display text-[16.5px] font-semibold text-ink">{title}</span>
-          <span className="ml-auto shrink-0 inline-flex items-center gap-1 text-[14px] font-medium text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-full pl-2.5 pr-2 py-1">{tr("Hide")}<ChevronDown size={13} /></span>
+          <span className="ml-auto shrink-0 inline-flex items-center gap-1 text-[14px] font-medium text-neutral-800 bg-slate-100 hover:bg-slate-200 rounded-full pl-2.5 pr-2 py-1">{tr("Hide")}<ChevronDown size={13} /></span>
         </button>
       ) : <h4 className="text-sm font-semibold mb-3">{title}</h4>}
       {stats.length > 0 && (
@@ -2772,7 +2772,7 @@ function ViewToggle({ value, onChange, options, label }) {
     <div role="group" aria-label={label} className="se-segmented inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[13.5px]">
       {options.map((o) => (
         <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)}
-          className={`px-2.5 py-1 rounded-md font-medium transition-colors ${value === o.value ? "bg-white text-lagoon-800 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>
+          className={`px-2.5 py-1 rounded-md font-medium transition-colors ${value === o.value ? "bg-white text-lagoon-800 shadow-sm" : "text-neutral-600 hover:text-neutral-900"}`}>
           {o.label}
         </button>
       ))}
@@ -7865,7 +7865,7 @@ function FoldableBox({ storageKey, title, icon: Icon = HelpCircle, summary, badg
         <span className="min-w-0">
           <span className="se-display text-[16.5px] font-semibold text-ink">{title}</span>
           {badge && <span className="ml-2 text-xs font-normal text-neutral-600">{badge}</span>}
-          {!open && summary && <span className="block text-[15px] leading-snug text-slate-600 mt-0.5">{summary}</span>}
+          {!open && summary && <span className="block text-[15px] leading-snug text-neutral-600 mt-0.5">{summary}</span>}
         </span>
         <span className="ml-auto shrink-0 inline-flex items-center gap-1 text-[14px] font-medium text-lagoon-800 bg-lagoon-50 hover:bg-lagoon-100 rounded-full pl-2.5 pr-2 py-1">
           {open ? tr("Hide") : tr("Read more")}{open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
@@ -11786,6 +11786,12 @@ async function buildAnalysisWorkbook({
   // concepts/edges/settings, so the workbook can say so explicitly instead
   // of quietly exporting output that no longer matches the model above it.
   const isStale = (result) => !!result && result.__modelVersion !== modelVersion;
+  // How a run ended, in the five kinds of the Scenarios tab (0.7).
+  const relativeRule = settings.updateRule !== "absolute" && settings.squashFunction !== "linear";
+  const endOf = (result, scenario) => {
+    const st = runStatus(result, settings.convergenceThreshold ?? 0.001, { drivers: unheldDrivers(analysisConcepts, analysisEdges, scenario), relative: relativeRule });
+    return st ? { kind: st.kind, label: statusLabel(st), text: statusExplain(st) } : { kind: "", label: "", text: "" };
+  };
   const STALE_NOTE = "Stale: the model was edited after this was run and it has not been re-run since; the figures below reflect the model as it was at the time of that run, not the current one.";
   const ExcelJS = await loadExcelJS();
   const workbook = new ExcelJS.Workbook();
@@ -11895,12 +11901,13 @@ async function buildAnalysisWorkbook({
       const final = baselineResult.final?.[c.id] ?? initial;
       return { name: c.name, initial, final: round2(final), delta: round2(final - initial) };
     }), usedNames);
-    bSheet.spliceRows(1, 0, []); bSheet.spliceRows(1, 0, []); bSheet.spliceRows(1, 0, []); bSheet.spliceRows(1, 0, []); bSheet.spliceRows(1, 0, []);
+    bSheet.spliceRows(1, 0, []); bSheet.spliceRows(1, 0, []); bSheet.spliceRows(1, 0, []); bSheet.spliceRows(1, 0, []); bSheet.spliceRows(1, 0, []); bSheet.spliceRows(1, 0, []);
     bSheet.getCell("A1").value = "Initial state type:"; bSheet.getCell("B1").value = baselineInitType();
     bSheet.getCell("A2").value = "Converged:"; bSheet.getCell("B2").value = baselineResult.converged ? "Yes" : "No";
     bSheet.getCell("A3").value = "Iterations to convergence:"; bSheet.getCell("B3").value = baselineResult.iterationsRun;
     bSheet.getCell("A4").value = "Maximum residual change:"; bSheet.getCell("B4").value = round2(seriesFinalMaxDelta(baselineResult.series));
     bSheet.getCell("A5").value = "Stale (model edited since this ran):"; bSheet.getCell("B5").value = isStale(baselineResult) ? "Yes, re-run before relying on this" : "No";
+    { const e = endOf(baselineResult, scenarios.find((x) => x.id === "baseline")); bSheet.getCell("A6").value = "How the run ended:"; bSheet.getCell("B6").value = `${e.label}. ${e.text}`; }
     if (isStale(baselineResult)) { bSheet.getCell("B5").font = { bold: true, color: { argb: "FFB45309" } }; }
     bSheet.views = [{ state: "frozen", ySplit: 6 }];
     bSheet.autoFilter = "A6:D6"; // header row shifted down by the 5 spliced-in diagnostic rows above
@@ -11920,11 +11927,13 @@ async function buildAnalysisWorkbook({
     { header: "Name", key: "name" }, { header: "Type", key: "type" }, { header: "Description", key: "description" },
     { header: "# Interventions", key: "interventions" },
     { header: "Timing (staged interventions)", key: "timing" },
-    { header: "Run?", key: "run" }, { header: "Converged", key: "converged" }, { header: "Iterations Run", key: "iterations" },
+    { header: "Run?", key: "run" }, { header: "Converged", key: "converged" }, { header: "How the run ended", key: "ended" }, { header: "What that means", key: "endedText" }, { header: "Iterations Run", key: "iterations" },
     { header: "Stale (model edited since run)", key: "stale" },
   ], scenarios.map((s) => {
     const r = results[s.id];
+    const e = r ? endOf(r, s) : { label: "", text: "" };
     return {
+      ended: e.label, endedText: e.text,
       name: s.name, type: s.type, description: s.description || "",
       interventions: scenarioInterventionCount(s),
       timing: Object.keys(s.timing || {}).map((id) => `${analysisConcepts.find((c) => c.id === id)?.name || id}: ${describeTiming(s.timing[id])}`).filter((x) => !x.endsWith(": ")).join("; "),
@@ -12183,9 +12192,11 @@ async function buildAnalysisWorkbook({
     addDataSheet(workbook, "Convergence Diagnostics", [{ header: "Metric", key: "metric" }, { header: "Value", key: "value" }], [
       { metric: "Initial State Type", value: baselineInitType() },
       { metric: "Converged", value: baselineResult.converged ? "Yes" : "No" },
+      { metric: "How the Run Ended", value: endOf(baselineResult, scenarios.find((x) => x.id === "baseline")).label },
+      { metric: "What That Means", value: endOf(baselineResult, scenarios.find((x) => x.id === "baseline")).text },
       { metric: "Iterations to Convergence", value: baselineResult.iterationsRun },
       { metric: "Maximum Residual Change", value: round2(seriesFinalMaxDelta(baselineResult.series)) },
-      { metric: "Fixed Point Detected", value: baselineResult.converged ? "Yes" : "No" },
+      { metric: "Fixed Point Detected", value: !baselineResult.converged ? "No" : endOf(baselineResult, scenarios.find((x) => x.id === "baseline")).kind === "slow" ? "Not certain: the run was still moving (see How the Run Ended)" : "Yes" },
       { metric: "Stale (model edited since this ran)", value: isStale(baselineResult) ? "Yes, re-run before relying on this" : "No" },
     ], usedNames);
   }
@@ -14905,8 +14916,8 @@ function SpaghettiEngineApp() {
   // whole duration of every drag. Keeping these three referentially stable
   // removes that churn without changing when history actually gets
   // committed (still exactly the same call sites as before).
-  const latestModelRef = useRef({ concepts, edges });
-  latestModelRef.current = { concepts, edges };
+  const latestModelRef = useRef({ concepts, edges, scenarios, settings });
+  latestModelRef.current = { concepts, edges, scenarios, settings };
   // `key` (optional) groups a run of edits to one field into one undo step.
   const commitHistory = useCallback((key = null) => {
     historyRef.current = historyCommit(historyRef.current, latestModelRef.current, typeof key === "string" ? key : null);
@@ -14915,9 +14926,17 @@ function SpaghettiEngineApp() {
   const restoreSnapshot = (snap) => {
     // keep the ref in step at once, so a second Ctrl+Z before React redraws
     // steps back from the restored state, not from the one before it
-    latestModelRef.current = snap;
+    latestModelRef.current = { ...latestModelRef.current, ...snap };
     setConcepts(snap.concepts);
     setEdges(snap.edges);
+    // scenarios and settings are in the history since 0.7 (one Undo covers
+    // every kind of edit); a scenario that no longer exists is not left open
+    if (snap.scenarios) {
+      setScenarios(snap.scenarios);
+      setActiveScenarioId((a) => (snap.scenarios.some((x) => x.id === a) ? a : "baseline"));
+      setCompareIds((ids) => ids.filter((i) => snap.scenarios.some((x) => x.id === i)));
+    }
+    if (snap.settings) setSettings(snap.settings);
   };
   const undo = useCallback(() => {
     const { history, restore } = historyUndo(historyRef.current, latestModelRef.current);
@@ -14934,12 +14953,12 @@ function SpaghettiEngineApp() {
     syncHistoryView();
   }, [syncHistoryView]);
   const clearHistory = useCallback(() => { historyRef.current = emptyHistory(); syncHistoryView(); }, [syncHistoryView]);
-  // Ctrl+Z / Ctrl+Y on the Model editor tab. The Network tab has its own
+  // Ctrl+Z / Ctrl+Y on the Model editor and Scenarios tabs. The Network tab has its own
   // shortcut handler (with Delete, Copy and Paste), so this one stays out of
   // its way. While the cursor is in a text field the browser's own text undo
   // applies; the Undo button then undoes the whole field edit.
   useEffect(() => {
-    if (tab !== "editor") return undefined;
+    if (tab !== "editor" && tab !== "scenarios") return undefined;
     const onKeyDown = (e) => {
       const el = document.activeElement;
       if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return;
@@ -15142,7 +15161,10 @@ function SpaghettiEngineApp() {
   }, []);
 
   // ==== scenarios ============================================================
+  // Every scenario edit is one undo step; typing in one field of one
+  // scenario is one step (see editKey).
   const addScenario = (type = "intervention") => {
+    commitHistory();
     const id = uid("s");
     setScenarios((ss) => [...ss, { id, name: `New scenario ${ss.length}`, type, description: "", initialOverrides: {}, weightOverrides: {}, lockedConcepts: {} }]);
     setActiveScenarioId(id);
@@ -15150,13 +15172,20 @@ function SpaghettiEngineApp() {
   const duplicateScenario = (srcId) => {
     const src = scenarios.find((s) => s.id === srcId);
     if (!src) return;
+    commitHistory();
     const id = uid("s");
     setScenarios((ss) => [...ss, { ...src, id, name: `${src.name} (copy)` }]);
     setActiveScenarioId(id);
   };
-  const updateScenario = (id, patch) => setScenarios((ss) => ss.map((s) => (s.id === id ? { ...s, ...patch } : s)));
+  const updateScenario = (id, patch) => {
+    commitHistory(editKey("scenario", id, patch));
+    setScenarios((ss) => ss.map((s) => (s.id === id ? { ...s, ...patch } : s)));
+  };
+  // A change to a simulation setting, as one undo step per setting.
+  const changeSetting = (key, update) => { commitHistory(`settings:${key}`); setSettings(update); };
   const removeScenario = (id) => {
     if (id === "baseline") return;
+    commitHistory();
     setScenarios((ss) => ss.filter((s) => s.id !== id));
     setCompareIds((ids) => ids.filter((i) => i !== id));
     if (activeScenarioId === id) setActiveScenarioId("baseline");
@@ -15897,7 +15926,7 @@ function SpaghettiEngineApp() {
             <Info size={12} />{saveFailed === "full" ? tr("Not saved: storage full. Download a copy") : tr("Not saved: download a copy")}
           </button>
         ) : savedAt && (
-          <span className="hidden lg:flex text-[14px] text-slate-500 items-center gap-1" title="Your models are saved automatically in this browser. Use Export JSON to keep a file copy or move a model to another computer.">
+          <span className="hidden lg:flex text-[14px] text-neutral-500 items-center gap-1" title="Your models are saved automatically in this browser. Use Export JSON to keep a file copy or move a model to another computer.">
             <Check size={12} className="text-lagoon-600" />{tr("Saved")} {new Date(savedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
           </span>
         )}
@@ -15905,11 +15934,11 @@ function SpaghettiEngineApp() {
           <div className="inline-flex rounded-md border border-slate-200 overflow-hidden text-[13px] font-semibold" role="group" aria-label={tr("Language")}>
             {[["en", "EN"], ["nl", "NL"]].map(([code, lbl]) => (
               <button key={code} onClick={() => { if (code === getLang()) return; saveNow(); setLang(code); window.location.reload(); }} aria-pressed={getLang() === code}
-                title={code === "nl" ? "Nederlands" : "English"} className={`px-2 py-1 ${getLang() === code ? "bg-ink text-white" : "bg-white text-slate-700 hover:bg-slate-50"}`}>{lbl}</button>
+                title={code === "nl" ? "Nederlands" : "English"} className={`px-2 py-1 ${getLang() === code ? "bg-ink text-white" : "bg-white text-neutral-700 hover:bg-slate-50"}`}>{lbl}</button>
             ))}
           </div>
           <label
-            className="inline-flex items-center gap-2 cursor-pointer select-none text-sm text-slate-700 hover:text-ink"
+            className="inline-flex items-center gap-2 cursor-pointer select-none text-sm text-neutral-700 hover:text-ink"
             title={basic ? "Show every analysis tab, the analysis scope, module folding and the simulation settings" : "Back to the essentials: building a map, and seeing where it settles and what scenarios change"}
           >
             <span className="hidden sm:inline">{tr("Advanced tools")}</span>
@@ -15958,7 +15987,7 @@ function SpaghettiEngineApp() {
           <span className="ml-auto flex items-center gap-1.5 shrink-0">
             <button onClick={() => { setRestoreNotice(false); saveNow(); setLibraryOpen(true); }} className="px-2.5 py-0.5 rounded-full border border-lagoon-200 bg-white text-lagoon-800 hover:border-lagoon-400">{tr("Other model")}</button>
             <button onClick={() => newModel()} className="hidden sm:inline px-2.5 py-0.5 rounded-full border border-lagoon-200 bg-white text-lagoon-800 hover:border-lagoon-400">{tr("New model")}</button>
-            <button onClick={() => setRestoreNotice(false)} className="p-1 rounded-full text-slate-500 hover:text-ink hover:bg-white" aria-label="Dismiss" title="Continue with this model"><X size={15} /></button>
+            <button onClick={() => setRestoreNotice(false)} className="p-1 rounded-full text-neutral-500 hover:text-ink hover:bg-white" aria-label="Dismiss" title="Continue with this model"><X size={15} /></button>
           </span>
         </div>
       )}
@@ -16103,7 +16132,7 @@ function SpaghettiEngineApp() {
                 }`}
               >
                 <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors text-[14px] font-bold ${on ? tone.chipOn : tone.chip}`}>{g.accent ? <GIcon size={15} /> : step}</span>
-                <span className={`se-display text-[16px] font-semibold ${on ? "text-ink" : "text-slate-700 group-hover:text-ink"}`}>{g.label}</span>
+                <span className={`se-display text-[16px] font-semibold ${on ? "text-ink" : "text-neutral-700 group-hover:text-ink"}`}>{g.label}</span>
               </button>
             );
           })}
@@ -16118,14 +16147,14 @@ function SpaghettiEngineApp() {
                 aria-selected={tab === id}
                 onClick={() => setTab(id)}
                 className={`flex items-center gap-1.5 px-3.5 py-1 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${
-                  tab === id ? `bg-white shadow-sm ${(GROUP_TONES[activeGroup.tone] || GROUP_TONES.about).text}` : "text-slate-700 hover:text-ink hover:bg-white/60"
+                  tab === id ? `bg-white shadow-sm ${(GROUP_TONES[activeGroup.tone] || GROUP_TONES.about).text}` : "text-neutral-700 hover:text-ink hover:bg-white/60"
                 }`}
               >
                 <Icon size={15} /> {label}
               </button>
             ))}
           </div>
-          <span className="hidden 2xl:block text-xs text-slate-600 whitespace-nowrap">{activeGroup.hint}</span>
+          <span className="hidden 2xl:block text-xs text-neutral-600 whitespace-nowrap">{activeGroup.hint}</span>
         </div>
         )}
       </div>
@@ -16153,11 +16182,11 @@ function SpaghettiEngineApp() {
             <div key={g.id} className="mb-1" title={g.hint}>
               <button
                 onClick={() => setOpenStep(openStep === g.id ? null : g.id)} aria-expanded={openStep === g.id}
-                className={`w-full flex items-center gap-2.5 px-4 py-2 text-left rounded-none hover:bg-slate-50 ${g.id === activeGroup.id ? "text-ink" : "text-slate-700"}`}
+                className={`w-full flex items-center gap-2.5 px-4 py-2 text-left rounded-none hover:bg-slate-50 ${g.id === activeGroup.id ? "text-ink" : "text-neutral-700"}`}
               >
                 <span className={`w-6 h-6 rounded-md flex items-center justify-center text-[14px] font-bold shrink-0 ${g.id === activeGroup.id ? tone.chipOn : tone.chip}`}>{gi + 1}</span>
                 <span className="flex-1 text-[15px] font-semibold leading-tight">{g.label}</span>
-                <ChevronDown size={15} className={`shrink-0 text-slate-500 transition-transform ${openStep === g.id ? "rotate-180" : ""}`} />
+                <ChevronDown size={15} className={`shrink-0 text-neutral-500 transition-transform ${openStep === g.id ? "rotate-180" : ""}`} />
               </button>
               {openStep === g.id && g.tabs.map(({ id, label, icon: Icon }) => {
                 const on = tab === id;
@@ -16165,10 +16194,10 @@ function SpaghettiEngineApp() {
                   <button
                     key={id} onClick={() => setTab(id)} aria-current={on ? "page" : undefined}
                     className={`w-full flex items-center gap-2.5 pl-8 pr-2 py-1.5 text-left text-[15px] leading-snug border-l-[3px] transition-colors ${
-                      on ? `bg-slate-100 font-semibold text-ink ${tone.ring}` : "border-transparent text-slate-700 hover:bg-slate-50 hover:text-ink"
+                      on ? `bg-slate-100 font-semibold text-ink ${tone.ring}` : "border-transparent text-neutral-700 hover:bg-slate-50 hover:text-ink"
                     }`}
                   >
-                    <Icon size={16} className={`shrink-0 ${on ? tone.text : "text-slate-500"}`} />{label}
+                    <Icon size={16} className={`shrink-0 ${on ? tone.text : "text-neutral-500"}`} />{label}
                   </button>
                 );
               })}
@@ -16177,7 +16206,7 @@ function SpaghettiEngineApp() {
         })}
         <div className="mt-auto pt-3 border-t border-slate-200 mx-4 space-y-3">
           {!basic && tab !== "about" && (
-            <div className="text-[14px] text-slate-600">
+            <div className="text-[14px] text-neutral-600">
               <div className="flex items-center gap-1.5">
                 <span className={`w-2 h-2 rounded-full ${viewInfo.isFiltered ? "bg-amber-500" : "bg-lagoon-600"}`} />
                 <span>{tr("Analysing")} <strong className="text-ink">{viewInfo.label}</strong></span>
@@ -16189,7 +16218,7 @@ function SpaghettiEngineApp() {
           )}
           <button
             onClick={() => setTab("about")}
-            className={`flex items-center gap-2 text-[15px] ${tab === "about" ? "font-semibold text-ink" : "text-slate-700 hover:text-ink"}`}
+            className={`flex items-center gap-2 text-[15px] ${tab === "about" ? "font-semibold text-ink" : "text-neutral-700 hover:text-ink"}`}
           ><Info size={16} className="text-coral-700" />{tr("About & documentation")}</button>
         </div>
       </nav>
@@ -16208,7 +16237,7 @@ function SpaghettiEngineApp() {
             <div className="flex items-center gap-1.5" role="toolbar" aria-label={tr("Edit history")}>
               <Btn variant="outline" onClick={undo} disabled={!historyView.canUndo} title={tr("Undo the last change to the model (Ctrl+Z)")}><Undo2 size={14} />{tr("Undo")}</Btn>
               <Btn variant="outline" onClick={redo} disabled={!historyView.canRedo} title={tr("Redo the change you undid (Ctrl+Y)")}><Redo2 size={14} />{tr("Redo")}</Btn>
-              <span className="text-[14px] text-neutral-600 ml-1">{tr("Every change to a concept or relationship can be undone, here and on the Network tab.")}</span>
+              <span className="text-[14px] text-neutral-600 ml-1">{tr("Every change to the model, its scenarios and its settings can be undone, here, on the Network tab and on the Scenarios tab.")}</span>
             </div>
             <ModelCheck concepts={concepts} edges={edges} settings={settings} onSelectConcept={(id) => revealItem("concept", id)} onSelectEdge={(id) => revealItem("edge", id)} />
 
@@ -16312,6 +16341,8 @@ function SpaghettiEngineApp() {
                   <p className="text-xs text-neutral-700">{tr("A scenario is a \"what if\": push a few concepts up or down and see where the system settles compared with the baseline. Tick the scenarios to compare, then run.")}</p>
                 </div>
                 <div className="flex gap-2">
+                  <Btn variant="outline" onClick={undo} disabled={!historyView.canUndo} title={tr("Undo the last change to the model (Ctrl+Z)")} aria-label={tr("Undo")}><Undo2 size={14} /></Btn>
+                  <Btn variant="outline" onClick={redo} disabled={!historyView.canRedo} title={tr("Redo the change you undid (Ctrl+Y)")} aria-label={tr("Redo")}><Redo2 size={14} /></Btn>
                   <Btn variant="accent" onClick={runAll}><Play size={14} />{tr("Run simulation")}</Btn>
                   <Btn variant="ghost" onClick={resetActivation} title={tr("Clear the results")}><RotateCcw size={14} />{tr("Reset")}</Btn>
                 </div>
@@ -16485,29 +16516,29 @@ function SpaghettiEngineApp() {
                   <div className="mt-2 space-y-2">
                     <label className="text-xs text-neutral-700 flex justify-between items-center">
                       <span className="flex items-center gap-1" title={tr("The simulation stops after this many iterations even if it hasn't converged. Higher values let a slowly-converging or oscillating model keep running longer before being cut off, at the cost of a slower run.")}>{tr("Max iterations")} <HelpCircle size={10} className="text-neutral-500" /></span>
-                      <input type="number" value={settings.maxIterations} onChange={(e) => setSettings((s) => ({ ...s, maxIterations: parseInt(e.target.value) || 100 }))} className="w-16 border border-slate-200 rounded px-1 text-xs" />
+                      <input type="number" value={settings.maxIterations} onChange={(e) => changeSetting("maxIterations", (s) => ({ ...s, maxIterations: parseInt(e.target.value) || 100 }))} className="w-16 border border-slate-200 rounded px-1 text-xs" />
                     </label>
                     <label className="text-xs text-neutral-700 flex justify-between items-center">
                       <span className="flex items-center gap-1" title={tr("The run is considered converged, and stops, once the largest change in any concept's activation from one iteration to the next drops below this value. A smaller threshold demands a more precise, closer-to-exact equilibrium before stopping.")}>{tr("Convergence threshold")} <HelpCircle size={10} className="text-neutral-500" /></span>
-                      <input type="number" step={0.0001} value={settings.convergenceThreshold} onChange={(e) => setSettings((s) => ({ ...s, convergenceThreshold: parseFloat(e.target.value) || 0.001 }))} className="w-16 border border-slate-200 rounded px-1 text-xs" />
+                      <input type="number" step={0.0001} value={settings.convergenceThreshold} onChange={(e) => changeSetting("convergenceThreshold", (s) => ({ ...s, convergenceThreshold: parseFloat(e.target.value) || 0.001 }))} className="w-16 border border-slate-200 rounded px-1 text-xs" />
                     </label>
                     <label className="text-xs text-neutral-700 flex justify-between items-center">
                       <span className="flex items-center gap-1" title={tr("Synchronous: every concept updates at once, each computed purely from the PREVIOUS iteration's values; the standard FCM update, and the only mode that gives a reproducible result for a given model. Asynchronous: concepts update one at a time in a randomly shuffled order each iteration, each seeing already-updated values from earlier in that same pass, so results can differ between runs of the identical model.")}>{tr("Update mode")} <HelpCircle size={10} className="text-neutral-500" /></span>
-                      <select value={settings.mode} onChange={(e) => setSettings((s) => ({ ...s, mode: e.target.value }))} className="text-xs border border-slate-200 rounded px-1">
+                      <select value={settings.mode} onChange={(e) => changeSetting("mode", (s) => ({ ...s, mode: e.target.value }))} className="text-xs border border-slate-200 rounded px-1">
                         <option value="synchronous">{tr("synchronous")}</option>
                         <option value="asynchronous">{tr("asynchronous")}</option>
                       </select>
                     </label>
                     <label className="text-xs text-neutral-700 flex justify-between items-center">
                       <span className="flex items-center gap-1" title={tr("Relative (adds to current state): A(t+1) = squash(A(t) + W·A(t)); each concept's new value builds on top of where it currently is, the standard FCM formulation this app uses by default. Absolute (from inputs only): A(t+1) = squash(W·A(t)); each concept's new value comes purely from incoming influences, discarding its own previous value entirely (the original Kosko FCM rule).")}>{tr("Update rule")} <HelpCircle size={10} className="text-neutral-500" /></span>
-                      <select value={settings.updateRule} onChange={(e) => setSettings((s) => ({ ...s, updateRule: e.target.value }))} className="text-xs border border-slate-200 rounded px-1">
+                      <select value={settings.updateRule} onChange={(e) => changeSetting("updateRule", (s) => ({ ...s, updateRule: e.target.value }))} className="text-xs border border-slate-200 rounded px-1">
                         <option value="relative">Relative (adds to current state)</option>
                         <option value="absolute">Absolute (from inputs only)</option>
                       </select>
                     </label>
                     <label className="text-xs text-neutral-700 flex justify-between items-center">
                       <span className="flex items-center gap-1" title={tr("Maps a concept's total incoming influence onto the -1..+1 activation scale. Hyperbolic tangent: smooth and symmetric, tanh(x), with gain 1 at zero. Sigmoid: smooth and symmetric, 2/(1+e^-λx)-1, but with gain 0.5 at zero, half as responsive to weak signals as tanh, so the same weights can settle at a different, sometimes zero, equilibrium under each. Trivalent (step): a hard threshold that snaps straight to -1, 0, or +1 with no smooth transition. None (linear): no squashing at all, so the model runs on the raw dynamics of its weight matrix, A(t+1) = A(t) + W·A(t); activation is no longer held inside -1 to +1, and a model whose feedback amplifies itself runs away (the run is stopped and marked as diverged once a concept passes ±1000).")}>{tr("Squashing function")} <HelpCircle size={10} className="text-neutral-500" /></span>
-                      <select value={settings.squashFunction} onChange={(e) => setSettings((s) => ({ ...s, squashFunction: e.target.value }))} className="text-xs border border-slate-200 rounded px-1">
+                      <select value={settings.squashFunction} onChange={(e) => changeSetting("squashFunction", (s) => ({ ...s, squashFunction: e.target.value }))} className="text-xs border border-slate-200 rounded px-1">
                         <option value="tanh">{tr("Hyperbolic tangent")}</option>
                         <option value="sigmoid">{tr("Sigmoid")}</option>
                         <option value="trivalent">Trivalent (step)</option>
@@ -16519,7 +16550,7 @@ function SpaghettiEngineApp() {
                         <span className="flex items-center gap-1" title={tr("Multiplies a concept's total incoming influence before it's passed through the squashing function, controlling how sharply activation responds. Higher values make the model behave more like a step function (fast transitions between -1 and +1 for a given change in influence); lower values make it respond more gradually to the same influence. Not shown for Trivalent (already a hard step regardless of this) or for None (linear), which has no curve to steepen.")}>λ (steepness) <HelpCircle size={10} className="text-neutral-500" /></span>
                         <input
                           type="number" step={0.1} min={0.1} max={10} value={settings.lambda}
-                          onChange={(e) => setSettings((s) => ({ ...s, lambda: parseFloat(e.target.value) || 1 }))}
+                          onChange={(e) => changeSetting("lambda", (s) => ({ ...s, lambda: parseFloat(e.target.value) || 1 }))}
                           className="w-16 border border-slate-200 rounded px-1 text-xs"
                         />
                       </label>
@@ -16881,7 +16912,7 @@ function SpaghettiEngineApp() {
       />
       </div>
 
-      <footer className={`px-3 sm:px-5 py-1.5 border-t border-slate-200 bg-[#f5f7f7] text-[14.5px] text-slate-600 items-center gap-1.5 ${gameMode ? "hidden" : "flex"}`}>
+      <footer className={`px-3 sm:px-5 py-1.5 border-t border-slate-200 bg-[#f5f7f7] text-[14.5px] text-neutral-600 items-center gap-1.5 ${gameMode ? "hidden" : "flex"}`}>
         <Info size={12} className="shrink-0" aria-hidden="true" />
         <span className="flex-1 truncate" title={tr("Prototype scope: runs entirely in your browser. Your model and the last results of each analysis are saved automatically in this browser only; use Export JSON in the model menu to keep a copy or move it to another computer. Figures export as PNG, SVG or PDF, and the model menu exports a full report in Word or as a PDF.")}>{tr("Prototype: runs in your browser, and your model is saved in this browser only. To keep a copy, use Export JSON in the model menu at the top left.")}</span>
         <a href={`mailto:${CONTACT.email}?subject=${encodeURIComponent(`The Spaghetti Engine v${APP_VERSION}`)}`} className="shrink-0 text-lagoon-700 hover:underline" title={`${tr("Contact")} ${CONTACT.name}`}>{tr("Contact")}: {CONTACT.name}</a>

@@ -52,7 +52,7 @@ export function BrandLockup({ size = 40, tone = "light", tagline = true }) {
       <div className="leading-tight">
         <div className={`se-display font-bold tracking-tight ${dark ? "text-white" : "text-ink"}`} style={{ fontSize: size * 0.5 }}>The Spaghetti Engine</div>
         {tagline && (
-          <div className={`uppercase tracking-[0.12em] mt-0.5 ${dark ? "text-slate-300" : "text-slate-500"}`} style={{ fontSize: Math.max(10, size * 0.24) }}>
+          <div className={`uppercase tracking-[0.12em] mt-0.5 ${dark ? "text-slate-300" : "text-neutral-500"}`} style={{ fontSize: Math.max(10, size * 0.24) }}>
             Visual system modelling workspace
           </div>
         )}

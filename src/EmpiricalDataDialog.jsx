@@ -220,7 +220,7 @@ export default function EmpiricalDataDialog({ concepts, edges, settings, simulat
               <Head n={3} title={tr("Use the data")} />
               <div className="inline-flex gap-1 rounded-xl bg-slate-200/60 p-1 mb-4" role="tablist">
                 {[["start", "Start values"], ["compare", "Compare with the model"], ["weights", "Suggest weights"]].map(([id, label]) => (
-                  <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`px-3.5 py-1.5 rounded-lg text-sm font-medium ${tab === id ? "bg-white shadow-sm text-lagoon-800" : "text-slate-700 hover:bg-white/60"}`}>{label}</button>
+                  <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`px-3.5 py-1.5 rounded-lg text-sm font-medium ${tab === id ? "bg-white shadow-sm text-lagoon-800" : "text-neutral-700 hover:bg-white/60"}`}>{label}</button>
                 ))}
               </div>
 

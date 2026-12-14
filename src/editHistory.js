@@ -2,7 +2,9 @@
 // Undo/redo history for model edits (roadmap 0.7.05)
 // ============================================================================
 // A pure reducer, so the rules can be tested without React. A history entry is
-// a snapshot { concepts, edges } taken just BEFORE an edit. Three rules keep
+// a snapshot { concepts, edges, scenarios, settings } taken just BEFORE an
+// edit (scenarios and settings since 0.7; a snapshot without them leaves them
+// as they are when restored). Three rules keep
 // the history useful rather than noisy:
 //
 //  1. Typing in one field is one step. A commit carries an optional key, such
@@ -29,7 +31,7 @@ export function commit(h, current, key = null, now = Date.now()) {
     return { ...h, lastAt: now };
   }
   const top = h.past[h.past.length - 1];
-  if (top && top.concepts === current.concepts && top.edges === current.edges) {
+  if (top && top.concepts === current.concepts && top.edges === current.edges && top.scenarios === current.scenarios && top.settings === current.settings) {
     return { ...h, lastKey: key, lastAt: now };
   }
   return { past: [...h.past.slice(-(LIMIT - 1)), current], future: [], lastKey: key, lastAt: now };

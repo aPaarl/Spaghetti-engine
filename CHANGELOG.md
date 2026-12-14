@@ -10,7 +10,7 @@ The usability, interpretability and reliability release. No new analysis; the si
 unchanged, so every model gives the same values as in 0.6.0.
 
 **Building a model**
-- Undo and redo (Ctrl+Z, Ctrl+Y) for every change to a concept or relationship.
+- Undo and redo (Ctrl+Z, Ctrl+Y) for every change to a concept, relationship, scenario or setting.
 - Checks beside the fields being edited (missing or duplicate names, weight 0).
 - An example model of a local food system for first use, with illustrative values.
 - Network tab: select a group with a box or Shift+click, move it together, align, spread or tidy it into a
@@ -21,7 +21,7 @@ unchanged, so every model gives the same values as in 0.6.0.
 
 **Reading results**
 - Run overview: each run is reported as settled, settled slowly, repeating cycle, did not settle or
-  diverged, with the reason.
+  diverged, with the reason; the analysis workbook and report say the same.
 - Compare any two scenarios; play the runs iteration by iteration; see the settings behind the results.
 - Sensitivity analysis names the shape of each response and the points where a run did not settle.
 - Model check warns about drivers that fade, saturating concepts, runaway loops and asynchronous updating.
@@ -41,8 +41,7 @@ unchanged, so every model gives the same values as in 0.6.0.
 **Compatibility.** Model files of every earlier version open in 0.7.0. Models saved in the browser by 0.6
 open unchanged. Results saved in the browser by 0.6 are kept.
 
-**Known limitations.** The workbook and Word report still say converged or not instead of the five kinds of
-ending. Undo does not cover scenarios or settings. On phones, building a model works but is not comfortable.
+**Known limitations.** On phones, building a model works but is not comfortable.
 Firefox and Safari are part of the beta test.
 
 ## 0.6.0 (30 November 2026)

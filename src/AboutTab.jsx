@@ -66,7 +66,7 @@ function SectionTitle({ kicker, title, children }) {
     <div className="space-y-1">
       {kicker && <div className="text-[14px] font-semibold uppercase tracking-[0.12em] text-lagoon-700">{kicker}</div>}
       <h2 className="se-display text-2xl font-bold tracking-tight text-ink">{title}</h2>
-      {children && <p className="text-sm text-slate-600 max-w-2xl">{children}</p>}
+      {children && <p className="text-sm text-neutral-600 max-w-2xl">{children}</p>}
     </div>
   );
 }
@@ -89,7 +89,7 @@ function AudiencePage({ id, onBack, onSwitch, onOpenTab, onOpenGuide, onOpenGame
   const list = (items) => (
     <ul className="space-y-2">
       {items.map((t) => (
-        <li key={t} className="flex gap-2.5 text-sm text-slate-700 leading-relaxed"><Check size={16} className="text-lagoon-600 shrink-0 mt-0.5" />{t}</li>
+        <li key={t} className="flex gap-2.5 text-sm text-neutral-700 leading-relaxed"><Check size={16} className="text-lagoon-600 shrink-0 mt-0.5" />{t}</li>
       ))}
     </ul>
   );
@@ -103,7 +103,7 @@ function AudiencePage({ id, onBack, onSwitch, onOpenTab, onOpenGuide, onOpenGame
           <h1 className="se-display text-3xl font-bold tracking-tight text-ink">{page.title}</h1>
         </div>
       </header>
-      <p className="text-[17px] leading-relaxed text-slate-700">{page.lead}</p>
+      <p className="text-[17px] leading-relaxed text-neutral-700">{page.lead}</p>
 
       <section className="space-y-3">
         <h2 className="se-display text-xl font-bold text-ink">{tr("What it helps you do")}</h2>
@@ -121,7 +121,7 @@ function AudiencePage({ id, onBack, onSwitch, onOpenTab, onOpenGuide, onOpenGame
                 <span className="w-8 h-8 rounded-full bg-lagoon-700 text-white flex items-center justify-center text-sm font-bold shrink-0">{i + 1}</span>
                 <div className="flex-1 space-y-0.5">
                   <div className="text-sm font-semibold text-ink">{s.title}</div>
-                  <p className="text-sm text-slate-700 leading-relaxed">{s.text}</p>
+                  <p className="text-sm text-neutral-700 leading-relaxed">{s.text}</p>
                 </div>
                 {act ? (
                   <button onClick={act.run} className="self-start sm:self-center shrink-0 text-[14px] font-semibold text-lagoon-700 hover:text-lagoon-900 inline-flex items-center gap-1"><ActIcon size={14} />{act.label}</button>
@@ -141,7 +141,7 @@ function AudiencePage({ id, onBack, onSwitch, onOpenTab, onOpenGuide, onOpenGame
         </section>
         <section className="rounded-2xl bg-amber-50 border border-amber-100 p-5 space-y-3">
           <h2 className="se-display text-lg font-bold text-ink">{tr("Keep in mind")}</h2>
-          <ul className="space-y-2">{page.caveats.map((t) => <li key={t} className="flex gap-2.5 text-sm text-slate-800 leading-relaxed"><HelpCircle size={16} className="text-amber-700 shrink-0 mt-0.5" />{t}</li>)}</ul>
+          <ul className="space-y-2">{page.caveats.map((t) => <li key={t} className="flex gap-2.5 text-sm text-neutral-800 leading-relaxed"><HelpCircle size={16} className="text-amber-700 shrink-0 mt-0.5" />{t}</li>)}</ul>
         </section>
       </div>
 
@@ -150,14 +150,14 @@ function AudiencePage({ id, onBack, onSwitch, onOpenTab, onOpenGuide, onOpenGame
           <DocIcon size={26} className="text-lagoon-700 shrink-0" />
           <div className="flex-1">
             <div className="text-sm font-semibold text-ink">{tr("Recommended reading:")} {doc.title}</div>
-            <p className="text-sm text-slate-700">{doc.blurb}</p>
+            <p className="text-sm text-neutral-700">{doc.blurb}</p>
           </div>
           <a href={docUrl(docFile.file)} target="_blank" rel="noreferrer" className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-lagoon-700 text-white text-[14px] font-semibold hover:bg-lagoon-800"><ExternalLink size={14} /> {tr("Read online")}</a>
         </section>
       )}
 
       <nav className="space-y-2">
-        <div className="text-[14px] font-semibold text-slate-600">{tr("Other groups")}</div>
+        <div className="text-[14px] font-semibold text-neutral-600">{tr("Other groups")}</div>
         <div className="flex flex-wrap gap-2">
           {AUDIENCES.filter((a) => a.id !== id).map((a) => (
             <button key={a.id} onClick={() => onSwitch(a.id)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-200 bg-white text-[14px] text-ink hover:border-lagoon-300 hover:text-lagoon-800"><a.icon size={14} />{a.title}</button>
@@ -203,7 +203,7 @@ export default function AboutTab({ onOpenTab, onOpenGuide, onOpenGame, onOpenCom
             <h1 className="se-display text-[32px] sm:text-4xl md:text-5xl font-extrabold tracking-tight leading-[1.08] text-ink">
               {tr("Untangle complex systems,")} <span className="text-lagoon-700">{tr("together.")}</span>
             </h1>
-            <p className="text-[17px] leading-relaxed text-slate-700 max-w-xl">
+            <p className="text-[17px] leading-relaxed text-neutral-700 max-w-xl">
               {tr("A workspace in your browser for building, simulating, and stress-testing fuzzy cognitive maps of complex systems, with every method documented.")}
             </p>
             <div className="flex flex-wrap gap-3">
@@ -215,7 +215,7 @@ export default function AboutTab({ onOpenTab, onOpenGuide, onOpenGame, onOpenCom
               </a>
             </div>
             {onOpenExample && (
-              <p className="text-[15px] text-slate-700">
+              <p className="text-[15px] text-neutral-700">
                 {tr("New to fuzzy cognitive maps?")}{" "}
                 <button onClick={onOpenExample} className="font-semibold text-lagoon-700 hover:text-lagoon-900 underline underline-offset-2" title={tr("Opens a small local food system map as a new model, with illustrative values, so you can see how a finished map looks and try a simulation.")}>
                   {tr("Open an example model")}
@@ -242,7 +242,7 @@ export default function AboutTab({ onOpenTab, onOpenGuide, onOpenGame, onOpenCom
           ].map(([h, body]) => (
             <div key={h} className="rounded-2xl bg-white border border-slate-200 p-5 space-y-2">
               <h3 className="text-sm font-semibold text-ink">{h}</h3>
-              <p className="text-sm text-slate-700 leading-relaxed">{body}</p>
+              <p className="text-sm text-neutral-700 leading-relaxed">{body}</p>
             </div>
           ))}
         </div>
@@ -259,7 +259,7 @@ export default function AboutTab({ onOpenTab, onOpenGuide, onOpenGame, onOpenCom
                 <Icon size={18} className="text-lagoon-600" />
                 <span className="text-sm font-semibold text-ink">{title}</span>
               </div>
-              <p className="text-sm text-slate-700 leading-relaxed flex-1">{text}</p>
+              <p className="text-sm text-neutral-700 leading-relaxed flex-1">{text}</p>
               <button onClick={() => onOpenTab(tab)} className="self-start text-[14px] font-semibold text-lagoon-700 hover:text-lagoon-900 inline-flex items-center gap-1">{link} <ArrowRight size={14} /></button>
             </li>
           ))}
@@ -277,14 +277,14 @@ export default function AboutTab({ onOpenTab, onOpenGuide, onOpenGame, onOpenCom
             <span className="w-11 h-11 rounded-xl bg-white text-lagoon-700 flex items-center justify-center shrink-0 shadow-sm"><Compass size={20} /></span>
             <span className="space-y-1">
               <span className="block text-sm font-semibold text-ink">{tr("Getting started guide")}</span>
-              <span className="block text-sm text-slate-700">{tr("Step-by-step help that follows you through the tabs while you build your first map.")}</span>
+              <span className="block text-sm text-neutral-700">{tr("Step-by-step help that follows you through the tabs while you build your first map.")}</span>
             </span>
           </button>
           <button onClick={onOpenGame} className="group text-left rounded-2xl border border-coral-200 bg-coral-50 p-5 flex items-start gap-4 hover:border-coral-400">
             <span className="w-11 h-11 rounded-xl bg-white text-coral-600 flex items-center justify-center shrink-0 shadow-sm"><Gamepad2 size={20} /></span>
             <span className="space-y-1">
               <span className="block text-sm font-semibold text-ink">{tr("Play the Meinweg game")}</span>
-              <span className="block text-sm text-slate-700">{tr("A 30-minute tutorial: build your own model of a national park in trouble and answer its questions.")}</span>
+              <span className="block text-sm text-neutral-700">{tr("A 30-minute tutorial: build your own model of a national park in trouble and answer its questions.")}</span>
             </span>
           </button>
         </div>
@@ -312,8 +312,8 @@ export default function AboutTab({ onOpenTab, onOpenGuide, onOpenGame, onOpenCom
                   <div className="text-[14px] text-white/80">{tr("Version")} {manifest.version} · PDF · <SizeLabel doc={doc} /></div>
                 </div>
                 <div className="p-5 flex flex-col flex-1 gap-3">
-                  <div className="text-[14px] font-semibold uppercase tracking-wide text-slate-500">{audience}</div>
-                  <p className="text-sm text-slate-700 leading-relaxed flex-1">{blurb}</p>
+                  <div className="text-[14px] font-semibold uppercase tracking-wide text-neutral-500">{audience}</div>
+                  <p className="text-sm text-neutral-700 leading-relaxed flex-1">{blurb}</p>
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     <a href={docUrl(doc.file)} download={doc.file} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-lagoon-700 text-white text-[14px] font-semibold hover:bg-lagoon-800">
                       <Download size={15} /> {tr("Download PDF")}
@@ -339,7 +339,7 @@ export default function AboutTab({ onOpenTab, onOpenGuide, onOpenGame, onOpenCom
             <button key={id} onClick={() => showAudience(id)} className="group rounded-2xl bg-white border border-slate-200 p-5 flex flex-col items-center text-center gap-3 transition-shadow hover:shadow-md hover:border-lagoon-300">
               <div className={`w-14 h-14 rounded-2xl flex items-center justify-center ${tint}`}><Icon size={26} /></div>
               <div className="se-display text-[16px] font-bold text-ink leading-tight">{title}</div>
-              <p className="text-[14px] text-slate-600 leading-snug flex-1">{text}</p>
+              <p className="text-[14px] text-neutral-600 leading-snug flex-1">{text}</p>
               <span className="text-[14px] font-semibold text-lagoon-700 group-hover:text-lagoon-900 inline-flex items-center gap-1">{tr("Read more")} <ArrowRight size={14} /></span>
             </button>
           ))}
@@ -366,7 +366,7 @@ export default function AboutTab({ onOpenTab, onOpenGuide, onOpenGame, onOpenCom
         </div>
       </section>
 
-      <p className="text-[14px] text-slate-600 text-center">
+      <p className="text-[14px] text-neutral-600 text-center">
         {tr("The Spaghetti Engine, version {v} (prototype). Results are implications of the map as drawn, not forecasts.", { v: APP_VERSION })}
       </p>
     </div>

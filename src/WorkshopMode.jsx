@@ -157,7 +157,7 @@ if (getLang() === "nl") WORKSHOP_BLOCKS.forEach((b) => Object.assign(b, BLOCKS_N
 const BLOCK = Object.fromEntries(WORKSHOP_BLOCKS.map((b) => [b.id, b]));
 export const WORKSHOP_BLOCK_TARGETS = BLOCK;
 const KIND = {
-  talk: { label: tr("Discussion"), tone: "bg-slate-100 text-slate-800" },
+  talk: { label: tr("Discussion"), tone: "bg-slate-100 text-neutral-800" },
   build: { label: tr("Building"), tone: "bg-lagoon-50 text-lagoon-800" },
   analyse: { label: tr("Analysis"), tone: "bg-sky-50 text-sky-800" },
 };

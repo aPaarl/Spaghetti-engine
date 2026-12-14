@@ -71,5 +71,17 @@ if (xml) {
   ok(/<w:drawing>/.test(xml), "Word: the figure is embedded");
 } else console.log("(unzip not available: the content checks of the Word file are skipped)");
 
+// 0.7: runs are reported in the five kinds of the Scenarios tab
+{
+  const ended = blocks.find((b) => b.t === "table" && /How each run ended/.test(b.caption));
+  ok(ended && ended.rows.length === 2 && ended.rows.every((r) => r[1] && r[2]), "a table says how each run ended, with what it means");
+  const { LOCAL_FOOD, examplePayload } = await import("../src/exampleModels.js");
+  const p = examplePayload(LOCAL_FOOD, S);
+  const lr = { baseline: engine.simulate(p.concepts, p.edges, p.scenarios[0], S) };
+  const lb = buildReport({ concepts: p.concepts, edges: p.edges, settings: S, scenarios: p.scenarios, results: lr, baselineResult: lr.baseline, compareIds: [] });
+  const lt = lb.map(text).join("\n");
+  ok(/still moving/.test(lt) && /Fuel price/.test(lt), "a baseline that meets the threshold while still moving is reported as such, naming the drifting drivers");
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

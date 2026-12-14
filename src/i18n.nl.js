@@ -2185,5 +2185,13 @@ const NL = {
   "Skip to main content": "Naar de hoofdinhoud",
   "Compare {name}": "{name} vergelijken",
   "Edit this scenario": "Dit scenario bewerken",
+  // 0.7 after phase 4
+  "Without any intervention the run meets the convergence threshold after {n} iterations, but it is still moving.": "Zonder ingreep haalt de run na {n} iteraties de convergentiedrempel, maar hij beweegt nog.",
+  "How each run ended": "Hoe elke run eindigde",
+  "Status": "Status",
+  "Scenario": "Scenario",
+  "What it means": "Wat het betekent",
+  "Runs that did not clearly settle are not steady states, so differences with them are not differences between two steady states. Re-run them with a smaller threshold and more iterations before relying on them.": "Runs die niet duidelijk tot rust kwamen zijn geen evenwichtstoestanden, dus verschillen ermee zijn geen verschillen tussen twee evenwichten. Draai ze opnieuw met een kleinere drempel en meer iteraties voordat u erop vertrouwt.",
+  "Every change to the model, its scenarios and its settings can be undone, here, on the Network tab and on the Scenarios tab.": "Elke wijziging in het model, de scenario's en de instellingen kunt u ongedaan maken, hier, op het tabblad Netwerk en op het tabblad Scenario's.",
 };
 export default NL;

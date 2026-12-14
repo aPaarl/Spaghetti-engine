@@ -14,6 +14,7 @@
 // that it is loaded only when a report is made). The blocks are pure data,
 // so the tests can build a report from real results in Node.
 import { t as tr } from "./i18n.js";
+import { runStatus, statusLabel, statusExplain, unheldDrivers, isSteady } from "./simulationReport.js";
 
 const r2 = (v) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : v);
 const f2 = (v) => (Number.isFinite(v) ? (Math.round(v * 100) / 100).toFixed(2) : "");
@@ -47,6 +48,10 @@ export function buildReport(input) {
   let tableNo = 0, figureNo = 0;
   const table = (caption, head, rows, numeric = []) => { tableNo += 1; B.push({ t: "table", caption: `${tr("Table")} ${tableNo}. ${caption}`, head, rows, numeric }); };
   const fig = (key, caption) => { if (!figures[key]) return; figureNo += 1; figure(key, `${tr("Figure")} ${figureNo}. ${caption}`); };
+  // How a run ended, in the five kinds of the Scenarios tab (settled, settled
+  // slowly, cycle, did not settle, diverged), with the drifting drivers named.
+  const relative = settings.updateRule !== "absolute" && settings.squashFunction !== "linear";
+  const statusOf = (result, scenario) => runStatus(result, settings.convergenceThreshold ?? 0.001, { drivers: unheldDrivers(analysisConcepts, edges, scenario), relative });
 
   // ---- title -----------------------------------------------------------------
   const when = date.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
@@ -79,9 +84,12 @@ export function buildReport(input) {
   if (!baselineResult) B.push({ t: "p", text: tr("Not run. Open the Baseline Equilibrium tab and click Run to include it.") });
   else {
     if (isStale(baselineResult)) staleNote(tr("the baseline equilibrium"));
-    B.push({ t: "p", text: baselineResult.converged
+    const bst = statusOf(baselineResult, scenarios.find((x) => x.id === "baseline"));
+    B.push({ t: "p", text: bst.kind === "settled"
       ? tr("Without any intervention the system settles after {n} iterations.", { n: baselineResult.iterationsRun })
-      : tr("Without any intervention the system does not settle within {n} iterations; the values below are those of the last iteration.", { n: baselineResult.iterationsRun }) });
+      : bst.kind === "slow"
+        ? `${tr("Without any intervention the run meets the convergence threshold after {n} iterations, but it is still moving.", { n: baselineResult.iterationsRun })} ${statusExplain(bst)}`
+        : `${tr("Without any intervention the system does not settle within {n} iterations; the values below are those of the last iteration.", { n: baselineResult.iterationsRun })} ${statusLabel(bst)}.` });
     const start = baselineResult.series?.[0]?.values || {};
     table(tr("Where each concept settles without intervention"), [tr("Concept"), tr("Start"), tr("Settles at"), tr("Change")],
       analysisConcepts.map((c) => { const a = start[c.id] ?? c.initialValue ?? 0, b = baselineResult.final?.[c.id] ?? a; return [c.name, f2(a), f2(b), signed(b - a)]; }), [false, true, true, true]);
@@ -98,7 +106,8 @@ export function buildReport(input) {
     B.push({ t: "list", items: sc.map((s) => {
       const ch = scenarioChanges(s);
       const what = ch.length ? ch.map((c) => `${c.name} ${c.text}`).join("; ") : tr("no changes");
-      const settled = results[s.id].converged ? "" : ` (${tr("did not settle")})`;
+      const st = statusOf(results[s.id], s);
+      const settled = st.kind === "settled" ? "" : ` (${statusLabel(st).toLowerCase()})`;
       return `${s.name}${settled}: ${what}${s.description ? `. ${s.description}` : ""}`;
     }) });
     const base = results.baseline.final;
@@ -107,6 +116,10 @@ export function buildReport(input) {
       analysisConcepts.map((c) => [c.name, f2(base[c.id]), ...sc.flatMap((s) => { const v = results[s.id].final[c.id]; return [f2(v), signed(v - base[c.id])]; })]),
       [false, true, ...sc.flatMap(() => [true, true])]);
     fig("scenarioComparison", tr("How far each concept ends above or below the baseline in each scenario."));
+    const ended = [["baseline", scenarios.find((x) => x.id === "baseline")], ...sc.map((x) => [x.id, x])]
+      .map(([id, x]) => [x?.id === "baseline" || id === "baseline" ? tr("Baseline") : x.name, statusOf(results[id], x)]);
+    table(tr("How each run ended"), [tr("Scenario"), tr("Status"), tr("What it means")], ended.map(([n, st]) => [n, statusLabel(st), statusExplain(st)]));
+    if (ended.some(([, st]) => !isSteady(st))) B.push({ t: "note", text: tr("Runs that did not clearly settle are not steady states, so differences with them are not differences between two steady states. Re-run them with a smaller threshold and more iterations before relying on them.") });
   }
 
   // ---- sensitivity -----------------------------------------------------------

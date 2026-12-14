@@ -10,7 +10,7 @@ This chapter describes the changes in version 0.7.0. Like the chapters on versio
 
 ### U.34 Undo, checks while you edit, and an example to start with
 
-Every change to a concept or relationship can be undone with Undo (Ctrl+Z) and redone with Redo (Ctrl+Y), on the Network tab and in the Model editor. Typing in one field counts as one change. When a concept or relationship has a problem, such as a missing or duplicate name or a weight of 0, a short note appears beside its fields. New users can open a small example of a local food system from the start page, from Your models or from the Getting started guide. Its values are illustrative and invented for learning.
+Every change to a concept, relationship, scenario or simulation setting can be undone with Undo (Ctrl+Z) and redone with Redo (Ctrl+Y), on the Network tab, in the Model editor and on the Scenarios & Simulation tab. Typing in one field counts as one change. When a concept or relationship has a problem, such as a missing or duplicate name or a weight of 0, a short note appears beside its fields. New users can open a small example of a local food system from the start page, from Your models or from the Getting started guide. Its values are illustrative and invented for learning.
 
 ### U.35 Placing and moving concepts on the Network tab
 
@@ -28,7 +28,7 @@ After Run simulation, the Scenarios & Simulation tab first shows one card per ru
 | Did not settle | The run reached the iteration limit. |
 | Diverged | Without a squashing function, the values grew without bound. |
 
-Each scenario card also counts how many concepts end higher or lower than the reference and names the three that move most. *Compare with* makes any computed run the reference, so two scenarios can be compared directly. *Iteration by iteration* plays the runs step by step and shows when they settle. *Settings and starting values behind these results* lists the settings every run used and what each scenario changes. On the Sensitivity Analysis tab the reading names the shape of each response (steady, rising, falling, threshold or reversing) and warns where a run did not settle.
+Each scenario card also counts how many concepts end higher or lower than the reference and names the three that move most. *Compare with* makes any computed run the reference, so two scenarios can be compared directly. *Iteration by iteration* plays the runs step by step and shows when they settle. *Settings and starting values behind these results* lists the settings every run used and what each scenario changes. The analysis workbook (sheets Baseline Equilibrium, Scenarios Summary and Convergence Diagnostics) and the analysis report state the same status and its explanation for every run, and the report adds a table of how each run ended. On the Sensitivity Analysis tab the reading names the shape of each response (steady, rising, falling, threshold or reversing) and warns where a run did not settle.
 
 ### U.37 Model files, importing and saving
 
@@ -98,7 +98,7 @@ This Development Log records the changes from version 0.6.0 to version 0.7.0 of 
 
 | Area | Change |
 |---|---|
-| Editing | Undo and redo for every edit; checks beside the fields being edited; an example model for first use. |
+| Editing | Undo and redo for every edit to the model, scenarios and settings; checks beside the fields being edited; an example model for first use. |
 | Network tab | Group selection, alignment, snapping, nudging and free-spot placement; selecting and dragging about five times faster on large maps. |
 | Simulation results | Run overview with five kinds of ending, including slow settling; comparison with any run; iteration explorer; settings beside the results. |
 | Sensitivity | Response shapes and unsettled points named. |
@@ -157,9 +157,8 @@ To be completed at release.
 
 - All limitations listed in the 0.4.0 to 0.6.0 logs still apply.
 - Automated accessibility checks find only part of the WCAG issues; a check with a screen reader (NVDA, VoiceOver) is part of the beta test.
-- The analysis workbook and the Word report still describe runs as converged or not; they do not yet use the five kinds.
 - On phones, building a model is possible but not comfortable.
-- Undo covers concepts and relationships, not scenarios or settings.
+- Undo covers the model, its scenarios and its settings, not the layout options or the analysis tabs' own options.
 
 ### 10. Related Documentation
 
@@ -172,5 +171,5 @@ To be completed at release.
 ### 11. Next Steps
 
 - Run the public beta (docs/roadmap-0.7-phase4.md) and resolve release blockers.
-- Use the five kinds of ending in the workbook and the report.
+- Run the usability test of docs/usability-test-0.7.md on 0.6.0 and on the beta.
 - Version 0.8: collaboration and research workflows.
