@@ -24,6 +24,45 @@ const read = (key) => {
 const write = (key, value) => {
   try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; }
 };
+// The same, with the reason a write failed: "full" (the browser's storage
+// quota is used up) or "blocked" (storage is switched off or unavailable).
+const writeWhy = (key, value) => {
+  try { localStorage.setItem(key, JSON.stringify(value)); return { ok: true, reason: null }; } catch (err) {
+    const full = err && (err.name === "QuotaExceededError" || err.name === "NS_ERROR_DOM_QUOTA_REACHED" || err.code === 22 || err.code === 1014);
+    return { ok: false, reason: full ? "full" : "blocked" };
+  }
+};
+
+// ---- damaged data (0.7 phase 3, 0.7.17) ------------------------------------
+// A stored model that no longer parses (a write cut off half-way, a browser
+// extension, a hand edit) used to read as "no model", and the next autosave
+// replaced it. Its text is now copied aside first, so it can be downloaded
+// and repaired by hand, and is never overwritten silently.
+export const damagedKey = (id) => `spaghetti-engine:damaged:${id}`;
+
+/** Whether a model's stored text is there, and whether it parses. */
+export function storedState(id) {
+  let text;
+  try { text = localStorage.getItem(modelKey(id)); } catch { return { present: false, parses: false, unavailable: true }; }
+  if (text === null) return { present: false, parses: false };
+  try { JSON.parse(text); return { present: true, parses: true }; } catch { return { present: true, parses: false }; }
+}
+
+/** Copies a model's stored text aside (once). Returns the copy's key, or null. */
+export function preserveDamaged(id) {
+  try {
+    const text = localStorage.getItem(modelKey(id));
+    if (text === null) return null;
+    if (localStorage.getItem(damagedKey(id)) === null) localStorage.setItem(damagedKey(id), text);
+    return damagedKey(id);
+  } catch { return null; }
+}
+
+/** The text kept aside for a model, or null. */
+export function readDamaged(id) {
+  try { return localStorage.getItem(damagedKey(id)); } catch { return null; }
+}
+export function forgetDamaged(id) { remove(damagedKey(id)); }
 const remove = (key) => { try { localStorage.removeItem(key); } catch { /* nothing to remove */ } };
 const newId = () => `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 
@@ -76,13 +115,16 @@ export function bootLibrary() {
 
 /** Saves a model's content and refreshes its line in the index. Returns the new index. */
 export function saveModel(id, payload) {
-  const ok = write(modelKey(id), payload);
+  // never write over stored text that does not parse without keeping a copy
+  const before = storedState(id);
+  if (before.present && !before.parses) preserveDamaged(id);
+  const { ok, reason } = writeWhy(modelKey(id), payload);
   const idx = readIndex() || { activeId: id, models: [] };
   const at = idx.models.findIndex((m) => m.id === id);
   const prev = at >= 0 ? idx.models[at] : null;
   const entry = entryFor(id, prev?.name ?? "Untitled model", payload, prev?.createdAt);
   const models = at >= 0 ? idx.models.map((m, i) => (i === at ? entry : m)) : [...idx.models, entry];
-  return { index: writeIndex({ ...idx, models }), ok };
+  return { index: writeIndex({ ...idx, models }), ok, reason };
 }
 
 export function loadModel(id) { return read(modelKey(id)); }

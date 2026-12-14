@@ -17,11 +17,11 @@ import {
 import {
   ReactFlow, ReactFlowProvider, Background, Controls, MiniMap,
   Handle, Position, BaseEdge, EdgeLabelRenderer, getBezierPath, getSmoothStepPath,
-  MarkerType, useReactFlow, useInternalNode, useStore, useConnection,
+  MarkerType, useReactFlow, useStore, useConnection,
   useUpdateNodeInternals, useNodesInitialized, ViewportPortal, Panel, useStoreApi,
 } from "@xyflow/react";
 import { RunOverview, IterationExplorer, RunSettingsPanel } from "./SimulationDashboard.jsx";
-import { settingsSnapshot, describeSettings, runStatus, statusLabel, responseShape, responseShapeText } from "./simulationReport.js";
+import { settingsSnapshot, describeSettings, runStatus, statusLabel, responseShape, responseShapeText, unheldDrivers } from "./simulationReport.js";
 import { alignRects, distributeRects, gridRects, snapToGuides, snapToGrid, findFreeSpot } from "./canvasEditing.js";
 import { FCM_LAYOUT_MODES, runFcmLayout } from "./layout/fcmLayout.js";
 // ELK (layered layout) and ExcelJS (workbook export) are large and only
@@ -42,7 +42,9 @@ import PathwayMetroMap from "./PathwayMetroMap.jsx";
 import TransitionSmallMultiples from "./TransitionSmallMultiples.jsx";
 import { ConvergenceChart, SteadyStateBars, ScenarioComparisonFigure, ScenarioGroupedBars, SensitivityCurves, PrioritizationMatrix, RankedBars, QUADRANTS, quadrantOf, SCENARIO_COLORS, FIG, setFigureExporting } from "./AnalysisFigures.jsx";
 import { metroRows } from "./pathwayMetroLayout.js";
-import { bootLibrary, saveModel, loadModel, setActive, createModel, renameModel, duplicateModel, deleteModel, readIndex, modelKey } from "./modelLibrary.js";
+import { bootLibrary, saveModel, loadModel, setActive, createModel, renameModel, duplicateModel, deleteModel, readIndex, modelKey, storedState, preserveDamaged, readDamaged, forgetDamaged } from "./modelLibrary.js";
+import { buildModelFile, readModelFile, importSummary } from "./modelFile.js";
+import { simulationChecks } from "./modelChecks.js";
 import { BrandMark } from "./brand.jsx";
 import CombineMapsDialog from "./CombineMapsDialog.jsx";
 import { t as tr, getLang, setLang } from "./i18n.js";
@@ -2936,6 +2938,20 @@ function ScenarioTerm({ term, children }) {
 // Once a recovered subtree has run error-free for a few seconds, the
 // one-shot auto-recovery re-arms, so a later, unrelated failure gets the
 // same automatic handling instead of immediately going manual.
+// From an error screen: the open model as last saved, so work can always be
+// taken out of the app even when a view keeps failing (0.7.20).
+function rescueDownload() {
+  try {
+    const id = readIndex()?.activeId;
+    const text = id ? localStorage.getItem(modelKey(id)) : null;
+    if (!text) { notify(tr("No saved copy was found in this browser."), { title: tr("Download failed") }); return; }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    a.download = "spaghetti-engine-model-rescued.json";
+    a.click();
+  } catch (err) { notify(String(err?.message || err), { title: tr("Download failed") }); }
+}
+
 class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
@@ -2980,7 +2996,11 @@ class ErrorBoundary extends React.Component {
         <div className="bg-white rounded-lg border border-rose-200 p-8 text-center space-y-3">
           <p className="text-sm font-semibold text-rose-700">Something went wrong displaying {this.props.label || "this view"}.</p>
           <p className="text-xs text-neutral-700">Your model data is unaffected: this is a display error, not data loss. {this.props.showDetail !== false && this.state.error?.message ? `(${this.state.error.message})` : ""}</p>
-          <Btn variant="outline" onClick={() => this.setState((s) => ({ error: null, resetKey: s.resetKey + 1, autoRetried: false }))}><RotateCcw size={14} />Try again</Btn>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Btn variant="outline" onClick={() => this.setState((s) => ({ error: null, resetKey: s.resetKey + 1, autoRetried: false }))}><RotateCcw size={14} />Try again</Btn>
+            <Btn variant="outline" onClick={rescueDownload} title={tr("Download the open model as last saved in this browser, as a .json file you can import again")}><Download size={14} />{tr("Download the model")}</Btn>
+          </div>
+          <p className="text-[12px] text-neutral-600">{tr("If this keeps happening, reload the page. Your model is saved in this browser and opens again.")}</p>
         </div>
       );
     }
@@ -3595,6 +3615,28 @@ function ConceptNode({ data, selected }) {
 // Every call site that needs a node's live pixel position goes through
 // this instead of touching .internals directly, so a momentarily-incomplete
 // node degrades to a harmless (0,0) for one frame instead of throwing.
+// The geometry of one card (position and size), in the shape of React Flow's
+// internal node as far as the line drawing reads it. useInternalNode would
+// re-render a line whenever React Flow rebuilds ANY detail of either end's
+// internal node, which it does for every card on every frame of a drag:
+// measured at 150 concepts and 450 relationships, all 450 lines were redrawn
+// about 23 times per second of dragging one card. Subscribing to the four
+// numbers as one string re-renders a line only when one of its two cards
+// actually moves or changes size (0.7 phase 3).
+function useNodeBox(id) {
+  const key = useStore(useCallback((st) => {
+    const n = st.nodeLookup.get(id);
+    if (!n) return "";
+    const p = n.internals?.positionAbsolute;
+    return `${p?.x ?? 0},${p?.y ?? 0},${n.measured?.width ?? 0},${n.measured?.height ?? 0}`;
+  }, [id]));
+  return useMemo(() => {
+    if (!key) return undefined;
+    const [x, y, width, height] = key.split(",").map(Number);
+    return { id, measured: { width: width || undefined, height: height || undefined }, internals: { positionAbsolute: { x, y } } };
+  }, [id, key]);
+}
+
 function safeNodePos(node) {
   return node?.internals?.positionAbsolute ?? { x: 0, y: 0 };
 }
@@ -3708,6 +3750,22 @@ function sameFlowItem(a, b) {
   }
   return true;
 }
+
+// A function whose identity never changes but that always runs the latest
+// version of `fn`. Handlers handed to React Flow (and through node and edge
+// data to every card and line) must keep their identity: React Flow passes
+// them on to every node and edge wrapper, so one new handler re-renders the
+// whole map. Measured at 150 concepts and 450 relationships, a handler that
+// changed with the selection re-drew all 450 lines on every click (0.7
+// phase 3). Only for event handlers, never for anything called during render.
+function useEventCallback(fn) {
+  const ref = useRef(fn);
+  ref.current = fn;
+  return useCallback((...args) => ref.current(...args), []);
+}
+const MULTI_SELECT_KEYS = ["Shift", "Control", "Meta"];
+const PAN_BUTTONS_ALL = [0, 1, 2], PAN_BUTTONS_MIDDLE_RIGHT = [1, 2];
+const FLOW_PRO_OPTIONS = { hideAttribution: true };
 
 // Returns `items` with every entry that is unchanged since the last render
 // replaced by the previous render's object, keyed by id.
@@ -3852,6 +3910,7 @@ const EMPTY_ARRAY = [];
 // otherwise blow them up to the maximum zoom, leaving no empty space to
 // double-click and making the map feel like it jumped.
 const FIT_MAX_ZOOM = 1;
+const FIT_VIEW_OPTIONS = { padding: 0.2, maxZoom: FIT_MAX_ZOOM };
 // The one target-type anchor every node must always carry: resolvedHandles
 // points every unpinned edge end at it, so React Flow always has something
 // to resolve even before any geometry is computed.
@@ -3929,8 +3988,8 @@ function InfluenceEdge({
   sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition,
   data, selected, markerEnd,
 }) {
-  const sourceNode = useInternalNode(source);
-  const targetNode = useInternalNode(target);
+  const sourceNode = useNodeBox(source);
+  const targetNode = useNodeBox(target);
 
   // Deliberately no `if (!sourceNode) return null` here. Returning null is
   // literally "delete this relationship from the screen", and React Flow's
@@ -4800,8 +4859,8 @@ function ModelEditorLists({ concepts, edges, basic, updateConcept, updateEdge, o
   );
 }
 
-function ModelCheck({ concepts, edges, onSelectConcept, onSelectEdge, storageKey = "se.fold.modelCheck" }) {
-  const issues = useMemo(() => checkModel(concepts, edges), [concepts, edges]);
+function ModelCheck({ concepts, edges, settings = null, onSelectConcept, onSelectEdge, storageKey = "se.fold.modelCheck" }) {
+  const issues = useMemo(() => [...checkModel(concepts, edges), ...(settings ? simulationChecks(concepts, edges, settings) : [])], [concepts, edges, settings]);
   const nameOf = useMemo(() => new Map(concepts.map((c) => [c.id, c.name || "(unnamed)"])), [concepts]);
   const edgeById = useMemo(() => new Map(edges.map((e) => [e.id, e])), [edges]);
   const summary = !concepts.length
@@ -4885,7 +4944,7 @@ function NetworkTab(props) {
       <div className="space-y-5">
         <NetworkTabInner {...props} />
         <ModelCheck
-          concepts={props.allConcepts || props.concepts} edges={props.allEdges || props.edges}
+          concepts={props.allConcepts || props.concepts} edges={props.allEdges || props.edges} settings={props.simSettings}
           onSelectConcept={(id) => props.onReveal?.("concept", id)} onSelectEdge={(id) => props.onReveal?.("edge", id)}
         />
         {!props.basic && <ModuleGuide
@@ -5724,6 +5783,10 @@ function NetworkTabInner({
     window.addEventListener("mouseup", onUp);
   }, [commitHistory, updateEdge, rf, beginEdgeDragUX, endEdgeDragUX]);
 
+  // stable identities for the handlers every line carries (see useEventCallback)
+  const onBendDragStartStable = useEventCallback(startBendDrag);
+  const onBendResetStable = useEventCallback(resetBend);
+  const onReconnectDragStartStable = useEventCallback(startReconnectDrag);
   const rfEdgesRaw = useMemo(() => displayEdges.map((e) => {
     const h = resolvedHandles[e.id];
     const slot = edgeSlots[e.id] || {};
@@ -5738,13 +5801,13 @@ function NetworkTabInner({
         sourceSlot: slot.sourceSlot ?? 0, sourceCount: slot.sourceCount ?? 1,
         targetSlot: slot.targetSlot ?? 0, targetCount: slot.targetCount ?? 1,
         faded, baseOpacity: edgeBaseOpacity, hideLabel: hideEdgeLabels,
-        onBendDragStart: startBendDrag, onBendReset: resetBend,
+        onBendDragStart: onBendDragStartStable, onBendReset: onBendResetStable,
         // only the relationship actually being dragged gets the live drag
         // state, so every other relationship keeps identical props and is
         // not re-rendered on each frame of the gesture
         dragBend: dragBend?.edgeId === e.id ? dragBend : null,
         dragReconnect: dragReconnect?.edgeId === e.id ? dragReconnect : null,
-        onReconnectDragStart: startReconnectDrag,
+        onReconnectDragStart: onReconnectDragStartStable,
       },
       // Every one of these tiers stays BELOW a concept box's own resting
       // zIndex (0 unselected, higher once selected — React Flow's, not
@@ -5773,7 +5836,7 @@ function NetworkTabInner({
         return { type: MarkerType.ArrowClosed, color: agg ? aggregateColor(agg) : e.weight >= 0 ? "#16a34a" : "#ea580c", width: size, height: size };
       })(),
     };
-  }), [displayEdges, selected, edgeStyle, parallelSlots, figureStyle, present, figureRouting, resolvedHandles, edgeSlots, fadedEdgeIds, edgeBaseOpacity, hideEdgeLabels, startBendDrag, resetBend, dragBend, dragReconnect, startReconnectDrag]);
+  }), [displayEdges, selected, edgeStyle, parallelSlots, figureStyle, present, figureRouting, resolvedHandles, edgeSlots, fadedEdgeIds, edgeBaseOpacity, hideEdgeLabels, onBendDragStartStable, onBendResetStable, dragBend, dragReconnect, onReconnectDragStartStable]);
 
   // Hand React Flow the very same node and relationship objects whenever
   // nothing about them changed, so hovering, selecting or dragging one card
@@ -5946,6 +6009,16 @@ function NetworkTabInner({
   }, [commitHistory, createEdge]);
 
   const onPaneClick = useCallback(() => setSelected(null), [setSelected]);
+  // The handlers handed to React Flow keep one identity for the life of the
+  // canvas; React Flow passes them to every card and line (see useEventCallback).
+  const flowNodesChange = useEventCallback(onNodesChange);
+  const flowEdgesChange = useEventCallback(onEdgesChange);
+  const flowConnect = useEventCallback(onConnect);
+  const flowPaneClick = useEventCallback(onPaneClick);
+  const flowNodeDoubleClick = useEventCallback((e, node) => { if (isModuleNodeId(node.id)) expandModule(node.id.slice(MODULE_PREFIX.length)); });
+  const flowNodeMouseEnter = useEventCallback((e, node) => { if (!edgeDragActiveRef.current) setHoverNodeIdNow(node.id); });
+  const flowNodeMouseLeave = useEventCallback(() => { if (!edgeDragActiveRef.current) clearHoverNodeIdSoon(); });
+  const flowClearHover = useEventCallback(() => setHoverNodeIdNow(null));
 
   // A new concept is created in the module currently in view, and — since it
   // starts with no relationships — isolated concepts are switched back on if
@@ -6859,31 +6932,31 @@ function NetworkTabInner({
               edges={rfEdges}
               nodeTypes={nodeTypes}
               edgeTypes={edgeTypes}
-              onNodesChange={onNodesChange}
-              onEdgesChange={onEdgesChange}
-              onConnect={onConnect}
+              onNodesChange={flowNodesChange}
+              onEdgesChange={flowEdgesChange}
+              onConnect={flowConnect}
               edgesReconnectable={false}
-              onPaneClick={onPaneClick}
-              onNodeDoubleClick={(e, node) => { if (isModuleNodeId(node.id)) expandModule(node.id.slice(MODULE_PREFIX.length)); }}
-              onNodeMouseEnter={(e, node) => { if (!edgeDragActiveRef.current) setHoverNodeIdNow(node.id); }}
-              onNodeMouseLeave={() => { if (!edgeDragActiveRef.current) clearHoverNodeIdSoon(); }}
-              onNodeDragStart={() => setHoverNodeIdNow(null)}
-              onMoveStart={() => setHoverNodeIdNow(null)}
+              onPaneClick={flowPaneClick}
+              onNodeDoubleClick={flowNodeDoubleClick}
+              onNodeMouseEnter={flowNodeMouseEnter}
+              onNodeMouseLeave={flowNodeMouseLeave}
+              onNodeDragStart={flowClearHover}
+              onMoveStart={flowClearHover}
               connectionMode="loose"
-              panOnDrag={spaceHeld || present || coarsePointer ? [0, 1, 2] : [1, 2]}
+              panOnDrag={spaceHeld || present || coarsePointer ? PAN_BUTTONS_ALL : PAN_BUTTONS_MIDDLE_RIGHT}
               nodesDraggable={!spaceHeld && !present}
               nodesConnectable={!present}
               elementsSelectable={!present}
               selectionOnDrag={!spaceHeld && !present && !coarsePointer}
-              multiSelectionKeyCode={["Shift", "Control", "Meta"]}
+              multiSelectionKeyCode={MULTI_SELECT_KEYS}
               deleteKeyCode={null}
               zoomOnDoubleClick={false}
               zoomOnScroll
               minZoom={0.15}
               maxZoom={2.5}
               fitView
-              fitViewOptions={{ padding: 0.2, maxZoom: FIT_MAX_ZOOM }}
-              proOptions={{ hideAttribution: true }}
+              fitViewOptions={FIT_VIEW_OPTIONS}
+              proOptions={FLOW_PRO_OPTIONS}
             >
               {!figureStyle && <Background gap={18} size={1} />}
               {!present && <Controls showInteractive={false} />}
@@ -8536,7 +8609,8 @@ function SensitivityAnalysisTab({ concepts, edges, scenarios, activeScenarioId, 
         const locks = { ...(base?.lockedConcepts || {}), [sensInput]: v };
         const sc = { ...base, initialOverrides: { ...base?.initialOverrides, [sensInput]: v }, lockedConcepts: locks, timing: timingWithout(base?.timing, sensInput) };
         const r = simulate(concepts, edges, sc, settings);
-        if (!r.converged) unsettled.push({ input: v, scenarioId: scId, kind: runStatus(r, settings.convergenceThreshold ?? 0.001).kind });
+        const rs = runStatus(r, settings.convergenceThreshold ?? 0.001, { drivers: unheldDrivers(concepts, edges, sc), relative: settings.updateRule !== "absolute" && settings.squashFunction !== "linear" });
+        if (rs.kind !== "settled") unsettled.push({ input: v, scenarioId: scId, kind: rs.kind });
         sensOutputs.forEach((outId) => {
           row[multi ? `${outId}__${scId}` : outId] = round2(r.final[outId]);
         });
@@ -8705,7 +8779,7 @@ function SensitivityAnalysisTab({ concepts, edges, scenarios, activeScenarioId, 
                 {(result.unsettled?.length > 0) && (
                   <p className="mt-2 text-xs text-amber-900 flex items-start gap-1.5" role="note">
                     <AlertTriangle size={13} className="shrink-0 mt-0.5" aria-hidden="true" />
-                    <span>{tr("At {n} of {m} points of the sweep the run did not settle within {k} iterations (at {where}). There the curve shows where the run stopped, not a steady state.", {
+                    <span>{tr("At {n} of {m} points of the sweep the run did not clearly settle within {k} iterations (at {where}): it stopped at the limit, kept cycling, or met the threshold while still moving. There the curve may not show a steady state.", {
                       n: result.unsettled.length, m: result.curveData.length * (result.scenarioIds?.length || 1), k: result.settingsUsed?.maxIterations ?? settings.maxIterations ?? 100,
                       where: [...new Set(result.unsettled.map((u) => u.input))].slice(0, 6).join(", ") + (new Set(result.unsettled.map((u) => u.input)).size > 6 ? ", ..." : ""),
                     })}</span>
@@ -14356,7 +14430,10 @@ function SpaghettiEngineApp() {
   // time (read once). A first visit starts with one empty model.
   const [boot] = useState(() => {
     const b = bootLibrary();
-    return { ...b, restored: cleanStored(b.raw) };
+    // stored text that no longer parses is copied aside before anything can overwrite it
+    const damaged = !b.isNew && storedState(b.activeId).present && !storedState(b.activeId).parses;
+    if (damaged) preserveDamaged(b.activeId);
+    return { ...b, restored: cleanStored(b.raw), damaged };
   });
   const restored = boot.restored;
   const [library, setLibrary] = useState(boot.index);
@@ -14414,6 +14491,9 @@ function SpaghettiEngineApp() {
   const [restoreNotice, setRestoreNotice] = useState(() => !!restored?.concepts?.length);
   // What the import cleaner had to correct in the last imported file, if anything.
   const [importNotice, setImportNotice] = useState(() => (restored?.fixes?.length ? { file: "the model saved in this browser", fixes: restored.fixes } : null));
+  // A model whose stored text could not be read (0.7.17): its text is kept
+  // aside and can be downloaded, instead of being replaced without a word.
+  const [damagedNotice, setDamagedNotice] = useState(() => (boot.damaged ? { id: boot.activeId } : null));
 
   // ==== module-based network view ============================================
   // `concepts`/`edges` above are always the complete model and the only
@@ -14800,7 +14880,7 @@ function SpaghettiEngineApp() {
 
   // ==== autosave ================================================================
   const [savedAt, setSavedAt] = useState(restored?.savedAt ?? null);
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false); // false, or "full" / "blocked"
   // Writes the open model into the library now. Used by the autosave below and
   // before switching to another model, so no edit is ever left unsaved.
   const saveNow = useCallback(() => {
@@ -14808,7 +14888,7 @@ function SpaghettiEngineApp() {
     const { concepts: cs, edges: es, scenarios: ss, settings: st } = latestSaveRef.current;
     const r = saveModel(activeModelIdRef.current, { v: 1, savedAt: at, concepts: cs, edges: es, scenarios: ss, settings: st });
     setLibrary(r.index);
-    setSaveFailed(!r.ok);
+    setSaveFailed(r.ok ? false : (r.reason || "blocked"));
     if (r.ok) setSavedAt(at);
   }, []);
   const latestSaveRef = useRef(null);
@@ -15162,11 +15242,32 @@ function SpaghettiEngineApp() {
   const dashRuns = useMemo(() => ["baseline", ...comparedIds].map((id, i) => ({
     id, name: comparisonNames[id], result: results[id], color: i === 0 ? "#6b7280" : SCENARIO_COLORS[(i - 1) % SCENARIO_COLORS.length],
   })), [comparedIds, comparisonNames, results]);
+  // A run's status, with the concepts that drift because nothing holds them.
+  const statusOfRun = useCallback((r) => {
+    const sc = scenarios.find((x) => x.id === r.id);
+    return runStatus(r.result, settings.convergenceThreshold ?? 0.001, {
+      drivers: unheldDrivers(aConcepts, aEdges, sc), relative: settings.updateRule !== "absolute" && settings.squashFunction !== "linear",
+    });
+  }, [scenarios, settings, aConcepts, aEdges]);
   const refId = comparisonRef !== "baseline" && comparedIds.includes(comparisonRef) && results[comparisonRef] ? comparisonRef : "baseline";
 
   // ==== import / export ======================================================
   const exportModel = () => {
-    const payload = { concepts, edges, scenarios, settings };
+    // The model with the configuration it is simulated under, the last run
+    // and the open checks (0.7.15). Older versions read the same file: they
+    // use concepts, edges, scenarios and settings and ignore the rest.
+    const ranIds = Object.keys(results || {});
+    const payload = buildModelFile({
+      name: activeModelName, concepts, edges, scenarios, settings, appVersion: APP_VERSION,
+      lastRun: ranIds.length ? {
+        at: runMeta?.at, settings: runMeta?.settings,
+        runs: ranIds.map((id) => {
+          const st = statusOfRun({ id, result: results[id] });
+          return { scenarioId: id, name: scenarios.find((x) => x.id === id)?.name || id, status: st?.kind, iterations: st?.iterations, final: results[id].final };
+        }),
+      } : null,
+      checks: [...checkModel(concepts, edges), ...simulationChecks(concepts, edges, settings)],
+    });
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -15190,22 +15291,50 @@ function SpaghettiEngineApp() {
     e.target.value = ""; // so choosing the same file again still triggers an import
     if (!file) return;
     const reader = new FileReader();
+    reader.onerror = () => notify(tr("\"{f}\" could not be opened by the browser. Your models are unchanged.", { f: file.name }), { title: tr("Import failed") });
     reader.onload = async () => {
       try {
-        const data = sanitizeModel(JSON.parse(reader.result));
-        if (!data) throw new Error("not a model");
+        // Checked in full before anything changes (0.7.16): a file that is
+        // not a model is refused with the reason, and a model is shown in a
+        // preview first.
+        const read = readModelFile(reader.result, sanitizeModel, { bytes: file.size });
+        if (!read.ok) {
+          notify(`${tr("\"{f}\" was not imported.", { f: file.name })} ${read.error.message} ${tr("Your models are unchanged.")}`, { title: tr("Import failed") });
+          return;
+        }
+        const data = read.data;
+        const sum = importSummary(data);
+        const go = await askConfirm({
+          title: tr("Import \"{f}\"?", { f: file.name }),
+          message: (
+            <span className="block space-y-1.5">
+              <span className="block">{tr("{c} concepts, {r} relationships, {s} scenarios and {m} modules. It opens as a new model in My models; the model that is open now stays as it is.", { c: sum.concepts, r: sum.relationships, s: sum.scenarios, m: sum.modules })}</span>
+              {(read.meta.appVersion || read.meta.exportedAt) && <span className="block text-neutral-700">{tr("Saved with version {v} on {d}.", { v: read.meta.appVersion || "?", d: read.meta.exportedAt ? new Date(read.meta.exportedAt).toLocaleDateString() : "?" })}</span>}
+              <span className="block text-neutral-700">{tr("Simulation settings in the file")}: {sum.settings.join("; ")}.</span>
+              {sum.repairs > 0 && <span className="block text-amber-800">{tr("{n} problems in the file will be repaired; they are listed after the import.", { n: sum.repairs })}</span>}
+              {read.warnings.map((w, i) => <span key={i} className="block text-amber-800">{w}</span>)}
+            </span>
+          ),
+          confirmLabel: tr("Import as a new model"),
+        });
+        if (!go) return;
+        data.fixes = [...read.warnings, ...(data.fixes || [])];
         const spread = spreadStackedConcepts(data.concepts);
         if (spread.spread) { data.concepts = spread.concepts; data.fixes = [...(data.fixes || []), "The concepts had no positions of their own (they all sat on one spot), so they were spread out by module. Use Arrange on the Network tab to tidy the map further."]; }
         // An imported file becomes a new model in the library, named after
         // the file; the model that was open stays saved as it was.
         saveNow();
-        const base = file.name.replace(/\.json$/i, "").replace(/[-_]+/g, " ").trim() || "Imported model";
+        const base = read.meta.name || file.name.replace(/\.json$/i, "").replace(/[-_]+/g, " ").trim() || "Imported model";
         const r = createModel(base, { concepts: data.concepts, edges: data.edges, scenarios: data.scenarios, settings: data.settings });
         setLibrary(r.index);
         switchToModel(r.id, { ...data, savedAt: r.payload.savedAt });
         setLibraryOpen(false);
         setImportNotice(data.fixes.length ? { file: file.name, fixes: data.fixes } : null);
-      } catch (err) { notify(`"${file.name}" could not be read as a Spaghetti Engine model. Choose a .json file saved with Export JSON. Your models are unchanged.`, { title: "Import failed" }); }
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.error("import failed", err);
+        notify(tr("\"{f}\" could not be imported because of an unexpected problem ({m}). Your models are unchanged.", { f: file.name, m: String(err?.message || err) }), { title: tr("Import failed") });
+      }
     };
     reader.readAsText(file);
   };
@@ -15216,7 +15345,7 @@ function SpaghettiEngineApp() {
       csvCell(c.name), ...ids.map((id) => results[id]?.final?.[c.id] !== undefined ? round2(results[id].final[c.id]) : ""),
     ]);
     // how each run ended, and the settings all of them used (0.7 phase 2)
-    const status = ["How the run ended", ...ids.map((id) => csvCell(results[id] ? statusLabel(runStatus(results[id], settings.convergenceThreshold ?? 0.001)) : "not run"))];
+    const status = ["How the run ended", ...ids.map((id) => csvCell(results[id] ? statusLabel(statusOfRun({ id, result: results[id] })) : "not run"))];
     const settingRows = describeSettings(runMeta?.settings || settingsSnapshot(settings)).map((r) => [csvCell(`Setting: ${r.label}`), csvCell(r.value)]);
     const csv = [header.map(csvCell), ...rows, [], status, ...settingRows].map((r) => r.join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv" });
@@ -15439,6 +15568,8 @@ function SpaghettiEngineApp() {
     if (id === activeModelId) { setLibraryOpen(false); return; }
     saveNow();
     setLibrary(setActive(id));
+    const st = storedState(id);
+    if (st.present && !st.parses) { preserveDamaged(id); setDamagedNotice({ id }); } else setDamagedNotice(null);
     switchToModel(id, cleanStored(loadModel(id)));
     setLibraryOpen(false);
   };
@@ -15680,9 +15811,12 @@ function SpaghettiEngineApp() {
           ]}
         />
         {saveFailed ? (
-          <span className="text-[14px] text-amber-700 flex items-center gap-1" title="This browser refused to store the model (storage blocked or full). Use Export JSON to keep a copy.">
-            <Info size={12} />{tr("Not saved: use Export JSON")}
-          </span>
+          <button onClick={exportModel} className="text-[14px] text-amber-800 flex items-center gap-1 underline decoration-dotted hover:no-underline"
+            title={saveFailed === "full"
+              ? tr("The browser's storage for this site is full, so your latest changes are not saved here. Download a copy now; then free space by deleting models you no longer need under My models.")
+              : tr("This browser does not allow the site to store data (for example in a private window), so your changes are not saved here. Download a copy to keep them.")}>
+            <Info size={12} />{saveFailed === "full" ? tr("Not saved: storage full. Download a copy") : tr("Not saved: download a copy")}
+          </button>
         ) : savedAt && (
           <span className="hidden lg:flex text-[14px] text-slate-500 items-center gap-1" title="Your models are saved automatically in this browser. Use Export JSON to keep a file copy or move a model to another computer.">
             <Check size={12} className="text-lagoon-600" />{tr("Saved")} {new Date(savedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
@@ -15818,6 +15952,25 @@ function SpaghettiEngineApp() {
               <button autoFocus onClick={() => closeConfirm(true)} className="px-3 py-1.5 rounded-md bg-lagoon-700 text-white text-sm hover:bg-lagoon-800">{confirmState.confirmLabel || "Continue"}</button>
             </div>
           </div>
+        </div>
+      )}
+
+      {damagedNotice && (
+        <div role="alert" className="flex items-start gap-3 px-5 py-2 text-xs bg-rose-50 border-b border-rose-200 text-rose-900">
+          <Info size={14} className="text-rose-700 shrink-0 mt-0.5" />
+          <div className="flex-1">
+            <strong>{tr("The saved copy of this model could not be read, so it opened empty.")}</strong>{" "}
+            {tr("Its text has been kept aside and is not overwritten. Download it to repair it, or to send it to us; a copy you exported earlier can be opened with Import JSON.")}
+          </div>
+          <button className="underline hover:no-underline shrink-0" onClick={() => {
+            const text = readDamaged(damagedNotice.id);
+            if (!text) { notify(tr("The kept text could not be read from this browser."), { title: tr("Download failed") }); return; }
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+            a.download = "damaged-model.json";
+            a.click();
+          }}>{tr("Download the damaged copy")}</button>
+          <button onClick={() => { forgetDamaged(damagedNotice.id); setDamagedNotice(null); }} className="underline hover:no-underline shrink-0">{tr("Dismiss")}</button>
         </div>
       )}
 
@@ -15978,7 +16131,7 @@ function SpaghettiEngineApp() {
               <Btn variant="outline" onClick={redo} disabled={!historyView.canRedo} title={tr("Redo the change you undid (Ctrl+Y)")}><Redo2 size={14} />{tr("Redo")}</Btn>
               <span className="text-[14px] text-neutral-600 ml-1">{tr("Every change to a concept or relationship can be undone, here and on the Network tab.")}</span>
             </div>
-            <ModelCheck concepts={concepts} edges={edges} onSelectConcept={(id) => revealItem("concept", id)} onSelectEdge={(id) => revealItem("edge", id)} />
+            <ModelCheck concepts={concepts} edges={edges} settings={settings} onSelectConcept={(id) => revealItem("concept", id)} onSelectEdge={(id) => revealItem("edge", id)} />
 
             <ModelEditorLists
               concepts={concepts} edges={edges} basic={basic}
@@ -16051,7 +16204,7 @@ function SpaghettiEngineApp() {
             fadedNodeIds={fadedIds.nodes} fadedEdgeIds={fadedIds.edges}
             focusRequest={focusRequest} focusNameId={newConceptId} onNameFocused={() => setNewConceptId(null)}
             collapsedModules={basic ? EMPTY_ARRAY : collapsedModules} setCollapsedModules={basic ? undefined : setCollapsedModules} translateConcepts={translateConcepts}
-            onReveal={revealItem} basic={basic} modelName={activeModelName}
+            onReveal={revealItem} basic={basic} modelName={activeModelName} simSettings={settings}
           />
         )}
 
@@ -16313,7 +16466,7 @@ function SpaghettiEngineApp() {
                   </div>
                 )}
                     <div className="mb-3">
-                      <RunOverview runs={dashRuns} referenceId={refId} concepts={aConcepts} threshold={settings.convergenceThreshold ?? 0.001} />
+                      <RunOverview runs={dashRuns} referenceId={refId} concepts={aConcepts} threshold={settings.convergenceThreshold ?? 0.001} statusOf={statusOfRun} />
                     </div>
                     <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
                       <label className="flex items-center gap-1.5 text-neutral-800">

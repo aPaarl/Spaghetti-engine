@@ -18,6 +18,7 @@ const fmt = (v, d = 2) => (v > 0 ? "+" : v < 0 ? "-" : "") + Math.abs(v).toFixed
 
 const STATUS_STYLE = {
   settled: { Icon: CheckCircle2, cls: "border-emerald-300 bg-emerald-50 text-emerald-900" },
+  slow: { Icon: AlertTriangle, cls: "border-amber-300 bg-amber-50 text-amber-900" },
   cycle: { Icon: Repeat, cls: "border-amber-300 bg-amber-50 text-amber-900" },
   "not-settled": { Icon: AlertTriangle, cls: "border-amber-300 bg-amber-50 text-amber-900" },
   diverged: { Icon: TrendingUp, cls: "border-red-300 bg-red-50 text-red-900" },
@@ -39,14 +40,14 @@ export function RunStatusBadge({ status }) {
  * only; every other run also shows how many concepts end higher or lower than
  * in the reference, and the three that move most.
  */
-export function RunOverview({ runs, referenceId, concepts, threshold }) {
+export function RunOverview({ runs, referenceId, concepts, threshold, statusOf = (r) => runStatus(r.result, threshold) }) {
   const ref = runs.find((r) => r.id === referenceId);
-  const unsteady = runs.filter((r) => r.result && runStatus(r.result, threshold)?.kind !== "settled");
+  const unsteady = runs.filter((r) => r.result && statusOf(r)?.kind !== "settled");
   return (
     <div className="space-y-2">
       <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))" }}>
         {runs.map((r) => {
-          const st = runStatus(r.result, threshold);
+          const st = r.result ? statusOf(r) : null;
           const cmp = r.id !== referenceId && ref?.result && r.result ? compareRuns(ref.result, r.result, concepts) : null;
           return (
             <div key={r.id} className="rounded-md border border-slate-200 p-2.5 text-xs" style={{ borderLeft: `4px solid ${r.color}` }}>
@@ -80,8 +81,8 @@ export function RunOverview({ runs, referenceId, concepts, threshold }) {
           <AlertTriangle size={13} className="shrink-0 mt-0.5" aria-hidden="true" />
           <span>
             <strong>{unsteady.map((r) => r.name).join(", ")}</strong>{" "}
-            {tr("did not reach a steady state.")}{" "}
-            {tr("Their end values are where the run stopped, so differences with them are not differences between two steady states. Use Iteration by iteration below to see what the run does.")}
+            {tr("did not clearly reach a steady state.")}{" "}
+            {tr("Their end values may not be where the model settles, so differences with them are not differences between two steady states. Hover over a status for the reason; Iteration by iteration below shows what the run does.")}
           </span>
         </div>
       )}
