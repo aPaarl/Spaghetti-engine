@@ -121,7 +121,7 @@ function rankedOptions(concepts, score) {
 // ---- small building blocks -------------------------------------------------------------
 
 function Card({ children, tone = "plain" }) {
-  const cls = tone === "story" ? "bg-lagoon-50 border-lagoon-200" : tone === "tip" ? "bg-coral-50 border-coral-200" : tone === "done" ? "bg-emerald-50 border-emerald-200" : "bg-white border-slate-200";
+  const cls = tone === "story" ? "bg-lagoon-50 border-lagoon-200" : tone === "tip" ? "bg-white border-slate-300" : tone === "done" ? "bg-emerald-50 border-emerald-200" : "bg-white border-slate-200";
   return <div className={`rounded-xl border p-4 text-[16px] leading-[1.7] text-neutral-900 ${cls}`}>{children}</div>;
 }
 
@@ -134,7 +134,7 @@ function Mission({ num, done, title, steps, detail, children }) {
           {done ? <CheckCircle2 size={18} /> : num}
         </span>
         <div className="min-w-0 flex-1">
-          <div className="text-[13px] font-semibold uppercase tracking-wide text-neutral-500">Exercise {num}</div>
+          <div className="text-[13px] font-semibold text-neutral-500">Exercise {num}</div>
           <div className={`text-[17px] font-semibold leading-snug ${done ? "text-emerald-900" : "text-neutral-900"}`}>{title}</div>
           {steps && !done && (
             <ol className="mt-2 space-y-1.5">
@@ -162,7 +162,7 @@ function Quiz({ id, question, options, correct, explain, state, answer }) {
   const solved = a?.correct;
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4" data-game-quiz={id}>
-      <div className="text-[13px] font-semibold uppercase tracking-wide text-lagoon-700 mb-1">{tr("Quiz")}</div>
+      <div className="text-[13px] font-semibold text-lagoon-700 mb-1">{tr("Quiz")}</div>
       <div className="text-[16px] font-semibold leading-snug text-neutral-900 mb-3">{question}</div>
       <div className="space-y-2" role="group" aria-label={question}>
         {options.map((o, i) => {
@@ -177,7 +177,7 @@ function Quiz({ id, question, options, correct, explain, state, answer }) {
           );
         })}
       </div>
-      {a && !solved && <p className="text-[15px] text-rose-700 mt-2">{tr("Not quite. Read the question again and try another answer.")}</p>}
+      {a && !solved && <p className="text-[15px] text-rose-700 mt-2">{tr("That is not the answer. Read the question again and try another one.")}</p>}
       {solved && <p className="text-[15px] leading-relaxed text-emerald-900 mt-3 bg-emerald-50 rounded-lg px-3 py-2"><strong>{a.tried.length === 1 ? tr("Right first time, +10 points.") : tr("Right, +5 points.")}</strong> {explain}</p>}
     </div>
   );
@@ -204,7 +204,7 @@ function ChapterGoal({ goal, checks }) {
   const n = checks.filter(Boolean).length;
   return (
     <div className="rounded-xl bg-ink text-white p-4">
-      <div className="text-[13px] font-semibold uppercase tracking-wide text-coral-300">{tr("Goal of this chapter")}</div>
+      <div className="text-[13px] font-semibold text-coral-300">{tr("Goal of this chapter")}</div>
       <p className="text-[16px] leading-relaxed mt-1">{goal}</p>
       {checks.length > 0 && (
         <div className="mt-3 flex items-center gap-3">
@@ -323,7 +323,7 @@ export default function SeriousGame({
   if (collapsed) {
     return (
       <button onClick={() => setCollapsed(false)} className="fixed bottom-14 right-4 z-40 inline-flex items-center gap-2 rounded-full bg-ink text-white text-[15px] font-medium px-3.5 py-2 shadow-lg hover:bg-slate-800" data-game-pill>
-        <Gamepad2 size={14} className="text-coral-400" />Meinweg game · chapter {state.chapter + 1} of {CHAPTERS.length} · {points} points
+        <Gamepad2 size={14} className="text-coral-400" />Meinweg game, chapter {state.chapter + 1} of {CHAPTERS.length}, {points} points
       </button>
     );
   }
@@ -391,7 +391,7 @@ export default function SeriousGame({
             <dl className="rounded-xl border border-slate-200 divide-y divide-slate-100">
               {BOUNDARIES.map((b) => (
                 <div key={b.label} className="px-4 py-3">
-                  <dt className="text-[14px] font-semibold uppercase tracking-wide text-lagoon-700">{b.label}</dt>
+                  <dt className="text-[14px] font-semibold text-lagoon-700">{b.label}</dt>
                   <dd className="text-[16px] leading-relaxed text-neutral-900 mt-0.5">{b.text}</dd>
                 </div>
               ))}
@@ -420,7 +420,7 @@ export default function SeriousGame({
           </Card>
           <Card>
             <p className="mb-2"><strong>{tr("Feedback loops")}</strong> are chains of arrows that return to where they started. With an even number of negative arrows a loop is <em>{tr("reinforcing")}</em>: change feeds itself. With an odd number it is <em>{tr("balancing")}</em>: it pushes back.</p>
-            <p><strong>{tr("Running the map")}</strong> {tr("passes the values along the arrows until they settle. The results are relative, from -1 to +1, not real units.")}</p>
+            <p><strong>{tr("Running the map")}</strong> {tr("passes the values along the arrows until they settle. The results are relative, from -1 to +1, not physical units.")}</p>
           </Card>
           <Quiz id="f1" state={state} answer={answer}
             question={tr("The arrow 'Pine forest area → Groundwater level' has weight -0.6. What does it say?")}
@@ -453,7 +453,7 @@ export default function SeriousGame({
                     <div className="text-[15px] text-neutral-600 leading-tight">{iv.role}</div>
                   </div>
                 </div>
-                <p className="text-[16px] text-neutral-900 leading-[1.7] border-l-[3px] border-lagoon-200 pl-3">{iv.quote}</p>
+                <p className="text-[16px] text-neutral-900 leading-[1.7] border-l-[3px] border-slate-300 pl-3">{iv.quote}</p>
                 {!read
                   ? <button onClick={() => setState((s) => ({ ...s, interviewsRead: [...s.interviewsRead, iv.id] }))} className="mt-3 text-[15px] font-medium text-lagoon-800 hover:underline">Mark as read (+2 points)</button>
                   : <span className="mt-1.5 inline-flex items-center gap-1 text-[15px] text-emerald-800"><CheckCircle2 size={12} />{tr("Read")}</span>}
@@ -504,7 +504,7 @@ export default function SeriousGame({
           </Mission>
           <Mission num="5.2" done={missions.negative2} title={tr("Include at least 1 negative relationship")}
             steps={["Find an effect where more of one concept gives less of another, for example more pumping gives a lower groundwater level.", "Set that arrow to decreases."]}
-            detail={`${stats.nNegative} negative relationship${stats.nNegative === 1 ? "" : "s"} so far. Real systems have brakes as well as accelerators.`} />
+            detail={`${stats.nNegative} negative relationship${stats.nNegative === 1 ? "" : "s"} so far. Most systems have brakes as well as accelerators.`} />
           <Mission num="5.3" done={missions.connected} title={tr("Connect every concept")}
             steps={["Look at the list of unconnected concepts below.", "Give each one at least one arrow in or out, or delete it if it does not belong in the map."]}
             detail={stats.isolated.length ? `Not connected yet: ${stats.isolated.slice(0, 4).map((c) => c.name).join(", ")}${stats.isolated.length > 4 ? ` and ${stats.isolated.length - 4} more` : ""}.` : (stats.nConcepts ? tr("Every concept has at least one arrow.") : tr("No concepts yet."))} />
@@ -622,10 +622,10 @@ export default function SeriousGame({
             hint={tr("Think of the boundaries you were given, the stakeholders you did not hear, and the weights you were unsure about.")} />
           <Mission num="8.2" done={!!state.finishedAt} title={tr("Download your advice")}
             steps={["Click Download my advice below.", "The file holds your three answers, your feedback loops and your notebook."]} />
-          <div className="rounded-lg border border-coral-300 bg-coral-50 p-3 text-center">
+          <div className="rounded-lg border border-slate-300 bg-white p-3 text-center">
             <Trophy size={26} className="mx-auto text-coral-600 mb-1" />
             <div className="se-display text-[17.5px] font-bold text-neutral-900">{rank}</div>
-            <div className="text-[16px] text-neutral-800">{points} of {maxPoints} points · {done} of {missionCount} map tasks · {minutes} min</div>
+            <div className="text-[16px] text-neutral-800">{points} of {maxPoints} points, {done} of {missionCount} map tasks, {minutes} min</div>
             <button onClick={report} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-ink text-white text-[16px] font-semibold px-3 py-1.5 hover:bg-slate-800"><Download size={14} />{tr("Download my advice")}</button>
           </div>
           <Card>
@@ -652,7 +652,7 @@ export default function SeriousGame({
         </div>
         <div className="min-h-full flex items-center justify-center p-6">
           <div className="w-full max-w-2xl space-y-6">
-            <div className="flex items-center gap-3 text-coral-300"><Gamepad2 size={28} /><span className="text-[14px] font-semibold uppercase tracking-[0.18em]">{tr("The Meinweg game")}</span></div>
+            <div className="flex items-center gap-3 text-coral-300"><Gamepad2 size={28} /><span className="text-[14px] font-semibold">{tr("The Meinweg game")}</span></div>
             <h1 className="se-display text-4xl md:text-5xl font-extrabold leading-tight">{tr("Can you save the Meinweg?")}</h1>
             <p className="text-[18px] leading-relaxed text-white/85">{tr("In about 30 minutes you learn how to think in systems, what a fuzzy cognitive map is, and how to use the Spaghetti Engine, by building your own model of a national park in trouble.")}</p>
             <ol className="grid sm:grid-cols-2 gap-2.5">
@@ -699,7 +699,7 @@ export default function SeriousGame({
       {!state.startedAt ? null : (
         <>
           <div className={`px-5 pt-3 pb-2 ${col}`}>
-            <div className="text-[15px] uppercase tracking-wide text-neutral-600">{tr("Chapter {i} of {n} · about {m} min", { i: state.chapter + 1, n: CHAPTERS.length, m: ch.minutes })}</div>
+            <div className="text-[15px] text-neutral-600">{tr("Chapter {i} of {n}, about {m} min", { i: state.chapter + 1, n: CHAPTERS.length, m: ch.minutes })}</div>
             <h3 className="se-display text-[22px] font-bold leading-tight text-neutral-900 mt-0.5">{ch.title}</h3>
           </div>
           <div className="flex-1 min-h-0 overflow-y-auto" data-game-body>

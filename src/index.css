@@ -146,18 +146,13 @@ body {
 .se-content input[type="range"] { accent-color: #137d78; }
 /* Status boxes: softer tints and rounder corners. */
 .se-content .rounded-md.border.bg-amber-50,
-.se-content .rounded-lg.border.bg-amber-50 { background-color: #fff8e6; border-color: #f6d88f; }
+.se-content .rounded-lg.border.bg-amber-50 { border-color: #f6d88f; }
 .se-content .bg-slate-50.rounded,
 .se-content .bg-slate-50.rounded-md { background-color: #f6f9f9; }
 /* Scroll bars that do not shout. */
 .se-content ::-webkit-scrollbar { width: 10px; height: 10px; }
 .se-content ::-webkit-scrollbar-thumb { background: #cfd8d8; border-radius: 10px; border: 2px solid transparent; background-clip: content-box; }
 .se-content ::-webkit-scrollbar-track { background: transparent; }
-/* A short entrance for the content of a tab. */
-@media (prefers-reduced-motion: no-preference) {
-  .se-content > * { animation: se-rise 0.28s ease-out both; }
-  @keyframes se-rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-}
 /* The colour of the active group of tabs carries into its fold-outs. */
 .se-content[data-tone="lagoon"] { --tone: #0f6863; --tone-soft: #eefbfa; }
 .se-content[data-tone="emerald"] { --tone: #047857; --tone-soft: #ecfdf5; }

@@ -242,7 +242,7 @@ const PRINT_CSS = `
 *{box-sizing:border-box}
 body{font-family:Arial,Helvetica,sans-serif;color:#1d2433;font-size:10pt;line-height:1.45;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 h1,h2,h3{font-family:Arial,Helvetica,sans-serif;color:#0f1b3d;margin:0}
-.brand{display:flex;align-items:center;gap:8px;font-size:8.5pt;color:#5b6577;letter-spacing:.08em;text-transform:uppercase;border-bottom:2px solid #137d78;padding-bottom:6px;margin-bottom:14px}
+.brand{display:flex;align-items:center;gap:8px;font-size:8.5pt;color:#5b6577;border-bottom:2px solid #137d78;padding-bottom:6px;margin-bottom:14px}
 .brand i{display:inline-block;width:10px;height:10px;border-radius:50%;background:#f26b4f}
 h1{font-size:21pt;line-height:1.15;margin-bottom:8px}
 h2{font-size:13pt;margin:18px 0 8px;padding-bottom:3px;border-bottom:1px solid #d7dde5;break-after:avoid}
@@ -250,12 +250,12 @@ h3{font-size:11pt;break-after:avoid}
 p{margin:0 0 6px}
 .meta{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:8px 0 12px;font-size:9.5pt}
 .meta b{color:#5b6577;font-weight:500}
-.q{background:#eef7f6;border-left:4px solid #137d78;padding:9px 12px;margin:10px 0;font-size:11.5pt;color:#0f1b3d}
+.q{background:#f3f5f5;border:1px solid #d5dcdc;padding:9px 12px;margin:10px 0;font-size:11.5pt;color:#0f1b3d}
 .aim{margin:6px 0 12px}
 table{width:100%;border-collapse:collapse;font-size:9.5pt}
 thead{display:table-header-group}
 tr{break-inside:avoid}
-th{text-align:left;font-weight:600;color:#5b6577;font-size:8.5pt;text-transform:uppercase;letter-spacing:.05em;border-bottom:1.5px solid #0f1b3d;padding:5px 6px}
+th{text-align:left;font-weight:600;color:#5b6577;font-size:8.5pt;border-bottom:1.5px solid #0f1b3d;padding:5px 6px}
 td{border-bottom:1px solid #e2e7ee;padding:6px;vertical-align:top}
 td.t{white-space:nowrap;color:#5b6577;font-variant-numeric:tabular-nums;width:1%}
 tr.pause td{background:#f4f6f8;color:#5b6577}
@@ -270,7 +270,7 @@ tr.pause td{background:#f4f6f8;color:#5b6577}
 .ask{margin:2px 0 6px;font-size:10.5pt}
 .rows{display:grid;grid-template-columns:24mm 1fr;gap:2px 8px;font-size:9.3pt}
 .rows b{color:#5b6577;font-weight:500}
-.note{background:#fff8e6;border-left:3px solid #e8b13a;padding:5px 9px;margin-top:6px;font-size:9.3pt}
+.note{background:#f3f5f5;border:1px solid #d5dcdc;padding:5px 9px;margin-top:6px;font-size:9.3pt}
 .warn{color:#9a3412}
 .check{list-style:none;padding:0;margin:0;columns:2;column-gap:10mm}
 .check li{break-inside:avoid;padding:3px 0 3px 18px;position:relative}
@@ -278,7 +278,7 @@ tr.pause td{background:#f4f6f8;color:#5b6577}
 .check li.done:before{background:#137d78;border-color:#137d78}
 .team{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:4px}
 .team div{border:1px solid #e2e7ee;border-radius:6px;padding:6px 8px;min-height:12mm}
-.team b{display:block;font-size:8pt;color:#5b6577;font-weight:500;text-transform:uppercase;letter-spacing:.05em}
+.team b{display:block;font-size:8pt;color:#5b6577;font-weight:500;}
 .lines div{border-bottom:1px solid #c9d1dc;height:8mm}
 .keep{break-inside:avoid}
 .pb{break-before:page}
@@ -305,7 +305,7 @@ function headerBlock(plan, kind, extraMeta = []) {
   const total = plan.steps.reduce((t, s) => t + (Number(s.minutes) || 0), 0);
   const when = [longDate(plan.date), plan.start ? `${plan.start} ${tr("to")} ${clock(plan.start, total)}` : fmtMin(total)].filter(Boolean).join(", ");
   const meta = [[tr("When"), when], [tr("Where"), plan.location], [tr("With"), plan.participants], ...extraMeta].filter(([, v]) => v);
-  return `<div class="brand"><i></i>The Spaghetti Engine · ${esc(kind)}</div>
+  return `<div class="brand"><i></i>The Spaghetti Engine, ${esc(kind)}</div>
 <h1>${esc(plan.title || "Workshop")}</h1>
 ${meta.length ? `<div class="meta">${meta.map(([k, v]) => `<b>${k}</b><span>${esc(v)}</span>`).join("")}</div>` : ""}
 ${plan.question ? `<div class="q">${esc(plan.question)}</div>` : ""}`;
@@ -327,7 +327,7 @@ function facilitatorScript(plan, warnings, modelName) {
   const steps = plan.steps.map((s, i) => {
     const from = clock(plan.start, at); at += Number(s.minutes) || 0;
     const to = clock(plan.start, at);
-    if (isPause(s)) return `<div class="pause"><b>${from || ""}</b><span><b>${esc(s.title)}</b>, ${esc(s.minutes)} min${s.materials ? ` · ${esc(s.materials)}` : ""}</span></div>`;
+    if (isPause(s)) return `<div class="pause"><b>${from || ""}</b><span><b>${esc(s.title)}</b>, ${esc(s.minutes)} min${s.materials ? `, ${esc(s.materials)}` : ""}</span></div>`;
     const b = BLOCK[s.block] || {};
     const opens = b.action === "combine" ? "Combine maps" : TAB_LABEL[b.tab];
     const rows = [[tr("Result"), s.output], [tr("Materials"), s.materials], [tr("In the tool"), opens]].filter(([, v]) => v);
@@ -356,7 +356,7 @@ ${plan.followUp ? `<p>${esc(plan.followUp)}</p>` : ""}
 <ul class="check"><li>${tr("Save the final model with Export JSON")}</li><li>${tr("Export the figures and tables for the report")}</li><li>${tr("Write up the points the group did not agree on")}</li><li>${tr("Send the participants the map and a short summary")}</li></ul>
 <h3 style="margin-top:12px">${tr("Notes")}</h3>
 <div class="lines">${"<div></div>".repeat(5)}</div></div>`;
-  return shell(`${plan.title} - facilitator script`, `${plan.title} · ${tr("facilitator script")}`, body);
+  return shell(`${plan.title} - facilitator script`, `${plan.title}, ${tr("facilitator script")}`, body);
 }
 
 const EXAMPLE_SVG = `<svg viewBox="0 0 520 96" xmlns="http://www.w3.org/2000/svg" font-family="Arial,Helvetica" font-size="13">
@@ -487,7 +487,7 @@ ${combining ? `<li>${tr("Individual maps are saved under a participant code, not
 
 <h2>${tr("References")}</h2>
 <div class="refs">${cited.map((k) => REFS[k]).sort((a, b) => a.localeCompare(b)).map((r) => `<p>${esc(r)}</p>`).join("")}</div>`;
-  return shell(`${plan.title} - workshop protocol`, `${plan.title} · ${tr("workshop protocol")}`, body);
+  return shell(`${plan.title} - workshop protocol`, `${plan.title}, ${tr("workshop protocol")}`, body);
 }
 
 // for tests and previews
@@ -651,7 +651,7 @@ export function WorkshopPlanner({ plan, setPlan, modelName, ctx, onStart, onClos
                         {plan.start && <span className="w-12 shrink-0 text-sm text-neutral-600 tabular-nums">{from}</span>}
                         <span className="min-w-0 flex-1">
                           <span className="block text-[15px] font-semibold text-neutral-900 truncate">{s.title}</span>
-                          {!open && <span className="block text-sm text-neutral-600 truncate">{fmtF(s.format)} · {s.prompt}</span>}
+                          {!open && <span className="block text-sm text-neutral-600 truncate">{fmtF(s.format)}, {s.prompt}</span>}
                         </span>
                         {warnings[s.uid] && <AlertTriangle size={16} className="shrink-0 text-amber-600" aria-label={tr("To prepare")} />}
                         <span className={`hidden sm:inline shrink-0 text-[13px] px-2.5 py-0.5 rounded-full ${kind.tone}`}>{kind.label}</span>
@@ -796,7 +796,7 @@ export function WorkshopRunBar({ plan, index, setIndex, onGo, onEdit, onEnd }) {
       <div className="relative z-30 bg-ink text-white px-3 sm:px-5 py-2.5 flex flex-wrap items-center gap-x-4 gap-y-2" role="region" aria-label={tr("Workshop")}>
         <div className="flex items-center gap-2 shrink-0">
           <Users size={16} className="text-coral-300" />
-          <span className="text-[13px] text-slate-300">{tr("Step {i} of {n}", { i: index + 1, n: plan.steps.length })}{step.format ? ` · ${fmtF(step.format)}` : ""}</span>
+          <span className="text-[13px] text-slate-300">{tr("Step {i} of {n}", { i: index + 1, n: plan.steps.length })}{step.format ? `, ${fmtF(step.format)}` : ""}</span>
         </div>
         <div className="min-w-0 flex-1">
           <div className="text-[17px] font-semibold truncate">{step.title}</div>
@@ -819,7 +819,7 @@ export function WorkshopRunBar({ plan, index, setIndex, onGo, onEdit, onEnd }) {
       {slide && (
         <div className="fixed inset-0 z-[70] bg-ink text-white flex flex-col items-center justify-center p-8 text-center" onClick={() => setSlide(false)} role="dialog" aria-label={tr("Workshop step, full screen")}>
           {plan.question && <p className="text-lg sm:text-2xl text-lagoon-200 max-w-4xl mb-8">{plan.question}</p>}
-          <p className="text-[15px] uppercase tracking-[0.15em] text-coral-300 mb-3">Step {index + 1} · {step.title}</p>
+          <p className="text-[15px] text-coral-300 mb-3">Step {index + 1}, {step.title}</p>
           <p className="se-display text-3xl sm:text-5xl font-bold leading-tight max-w-5xl">{step.prompt}</p>
           <p className="mt-10 font-mono text-2xl text-slate-300">{mmss}</p>
           <p className="mt-6 text-sm text-slate-400">{tr("Click anywhere to return to the tool")}</p>

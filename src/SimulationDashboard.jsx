@@ -50,8 +50,8 @@ export function RunOverview({ runs, referenceId, concepts, threshold, statusOf =
           const st = r.result ? statusOf(r) : null;
           const cmp = r.id !== referenceId && ref?.result && r.result ? compareRuns(ref.result, r.result, concepts) : null;
           return (
-            <div key={r.id} className="rounded-md border border-slate-200 p-2.5 text-xs" style={{ borderLeft: `4px solid ${r.color}` }}>
-              <div className="font-semibold text-neutral-900 text-sm truncate" title={r.name}>{r.name}</div>
+            <div key={r.id} className="rounded-md border border-slate-200 p-2.5 text-xs">
+              <div className="font-semibold text-neutral-900 text-sm truncate" title={r.name}><span className="inline-block w-2.5 h-2.5 rounded-sm mr-1.5 align-middle" style={{ background: r.color }} aria-hidden="true" />{r.name}</div>
               <div className="mt-1">{r.result ? <RunStatusBadge status={st} /> : <span className="text-neutral-600 italic">{tr("Not run yet")}</span>}</div>
               {r.id === referenceId && r.result && <p className="mt-1.5 text-neutral-700">{tr("The reference: the other runs are compared with this one.")}</p>}
               {cmp && (
@@ -263,8 +263,8 @@ export function RunSettingsPanel({ runs, ranWith, currentSettings, scenarios, co
             const sc = scenarios.find((x) => x.id === r.id);
             const inp = scenarioInputs(sc, concepts, edges);
             return (
-              <div key={r.id} className="rounded-md border border-slate-200 p-2" style={{ borderLeft: `4px solid ${r.color}` }}>
-                <p><strong>{r.name}</strong> {tr("changes")} {inputKindsText(inp.kinds)}.</p>
+              <div key={r.id} className="rounded-md border border-slate-200 p-2">
+                <p><span className="inline-block w-2.5 h-2.5 rounded-sm mr-1.5 align-middle" style={{ background: r.color }} aria-hidden="true" /><strong>{r.name}</strong> {tr("changes")} {inputKindsText(inp.kinds)}.</p>
                 {(inp.held.length > 0 || inp.starts.length > 0 || inp.weights.length > 0) && (
                   <ul className="mt-1 space-y-0.5 text-neutral-800">
                     {inp.held.map((h) => (

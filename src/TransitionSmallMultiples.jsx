@@ -42,7 +42,7 @@ function Panel({ r, steps, x0, y0, w, h, fs }) {
   const bw = (w - padL - padR) / Math.max(1, r.mb.length);
   const share = r.shareAtTp === null || r.shareAtTp === undefined ? null : Math.round(100 * r.shareAtTp);
   const tpX = px(r.tp);
-  const tpLabel = `TP ${r.tp.toFixed(2)}${share !== null ? ` · ${share}% of effect` : ""}`;
+  const tpLabel = `TP ${r.tp.toFixed(2)}${share !== null ? `, ${share}% of effect` : ""}`;
   const labelRight = tpX > x0 + w * 0.6;
 
   return (
@@ -50,7 +50,7 @@ function Panel({ r, steps, x0, y0, w, h, fs }) {
       <rect x={x0} y={y0} width={w} height={h} rx={6} fill="#ffffff" stroke={GRID} />
       <text x={x0 + 10} y={y0 + fs * 1.2} fontSize={fs} fontWeight={700} fill={INK}>{r.outcomeName}</text>
       <text x={x0 + 10} y={y0 + fs * 2.25} fontSize={fs * 0.8} fill={color} fontWeight={600}>{r.responseType}
-        <tspan fill={MUTED} fontWeight={400}>{`  ·  total effect ${r.effect >= 0 ? "+" : ""}${r.effect.toFixed(2)}`}</tspan>
+        <tspan fill={MUTED} fontWeight={400}>{`, total effect ${r.effect >= 0 ? "+" : ""}${r.effect.toFixed(2)}`}</tspan>
       </text>
       {/* curve axes */}
       <line x1={px(0)} x2={px(1)} y1={cBot} y2={cBot} stroke={GRID} />

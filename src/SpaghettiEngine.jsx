@@ -5,7 +5,7 @@ import {
   X, Lock, Unlock, Info, ClipboardPaste, Check,
   Undo2, Redo2, Copy, Maximize2, HelpCircle, SlidersHorizontal,
   BarChart3, LayoutGrid, GitBranch, Shuffle, Activity, FlaskConical, TrendingUp,
-  Eye, EyeOff, Route, Layers, Waypoints, PanelLeftClose, Search, Dices, Sparkles, FolderOpen, Pencil, CopyPlus, FilePlus, Compass, CheckCircle2, Circle, Presentation, Hourglass, Minus,
+  Eye, EyeOff, Route, Layers, Waypoints, PanelLeftClose, Search, Dices, FolderOpen, Pencil, CopyPlus, FilePlus, Compass, CheckCircle2, Circle, Presentation, Hourglass, Minus,
   Merge, ArrowRight, Users, Database, Flag, FileText, Printer, AlertTriangle,
   AlignStartVertical, AlignCenterVertical, AlignEndVertical, AlignStartHorizontal, AlignCenterHorizontal, AlignEndHorizontal,
   AlignHorizontalDistributeCenter, AlignVerticalDistributeCenter, Magnet, Pause, StepBack, StepForward,
@@ -1740,8 +1740,8 @@ function AnalysisScopeBar({ viewInfo, modules, networkView, setNetworkView, init
           </button>
         )}
         <span className={`hidden sm:inline ${v.isFiltered ? "text-amber-800/80" : "text-neutral-600"}`}>
-          {v.visibleConcepts} of {v.totalConcepts} concepts &middot; {v.visibleEdges} of {v.totalEdges} relationships
-          {!v.showIsolated ? " · isolated concepts hidden" : ""}
+          {v.visibleConcepts} of {v.totalConcepts} concepts, {v.visibleEdges} of {v.totalEdges} relationships
+          {!v.showIsolated ? ", isolated concepts hidden" : ""}
         </span>
         {modules.length > 0 && (
           <div className={`${openSmall ? "flex" : "hidden"} w-full order-last flex-wrap items-center gap-x-3 gap-y-1.5 pt-1`}>
@@ -2419,7 +2419,7 @@ function FigureEditorHost() {
 function EditorSection({ title, children }) {
   return (
     <div className="border-t border-slate-100 pt-3">
-      <div className="text-[14.5px] font-semibold uppercase tracking-wide text-neutral-600 mb-2">{title}</div>
+      <div className="text-[14.5px] font-semibold text-neutral-600 mb-2">{title}</div>
       <div className="space-y-2">{children}</div>
     </div>
   );
@@ -2596,7 +2596,7 @@ function FigureEditor({ req }) {
             </div>
             <div className="px-4 py-2 border-t border-slate-200 bg-white text-[14.5px] text-neutral-700 space-y-1">
               <div className="flex flex-wrap gap-x-4 gap-y-1">
-                {built && <span><span className="font-semibold">{built.widthMm.toFixed(0)} × {built.heightMm.toFixed(0)} mm</span>{s.format !== "svg" && ` · ${Math.round((built.widthMm / 25.4) * s.dpi)} × ${Math.round((built.heightMm / 25.4) * s.dpi)} px`}</span>}
+                {built && <span><span className="font-semibold">{built.widthMm.toFixed(0)} × {built.heightMm.toFixed(0)} mm</span>{s.format !== "svg" && `, ${Math.round((built.widthMm / 25.4) * s.dpi)} × ${Math.round((built.heightMm / 25.4) * s.dpi)} px`}</span>}
                 {capturing && <span className="text-lagoon-700">{tr("Laying the figure out again…")}</span>}
                 {error && preview && <span className="text-red-700">{error}</span>}
               </div>
@@ -4098,8 +4098,8 @@ function InfluenceEdge({
   if (dragThis?.end === "target") { tx = dragThis.x; ty = dragThis.y; }
 
   const w = data?.edge?.weight ?? 0;
-  // A lagged relationship carries its delay on the label, e.g. "+0.50 · lag 2".
-  const lagNote = data?.edge && edgeLag(data.edge) ? ` \u00b7 lag ${edgeLag(data.edge)}` : "";
+  // A lagged relationship carries its delay on the label, e.g. "+0.50, lag 2".
+  const lagNote = data?.edge && edgeLag(data.edge) ? `, lag ${edgeLag(data.edge)}` : "";
   // A bundled link (folded modules) stands for several relationships: its
   // colour says whether they all increase, all decrease, or are mixed, its
   // thickness grows with how many there are, and its label gives the count
@@ -4309,7 +4309,7 @@ function InfluenceEdge({
             title={agg ? `${agg.count} relationship${agg.count === 1 ? "" : "s"}: ${agg.positive} increasing, ${agg.negative} decreasing; net weight ${agg.sum >= 0 ? "+" : ""}${agg.sum}` : canBend ? `Drag to bend this relationship's line, so it clears whatever it currently overlaps${manualBend ? "; double-click to straighten it back out" : ""}` : undefined}
           >
             {agg
-              ? `${agg.count} link${agg.count === 1 ? "" : "s"} \u00b7 ${agg.sum >= 0 ? "+" : ""}${round2(agg.sum).toFixed(2)}`
+              ? `${agg.count} link${agg.count === 1 ? "" : "s"}, ${agg.sum >= 0 ? "+" : ""}${round2(agg.sum).toFixed(2)}`
               : `${w >= 0 ? "+" : ""}${round2(w).toFixed(2)}${lagNote}`}
           </div>
           ) : (
@@ -4476,10 +4476,10 @@ function ModuleNode({ data, selected }) {
       >
         <Handle type="target" position={Position.Left} id={DEFAULT_TARGET_ANCHOR} isConnectable={false} style={hidden} />
         <Handle type="source" position={Position.Right} id="r-c" isConnectable={false} style={hidden} />
-        <div className="text-[14px] uppercase tracking-wide text-neutral-700 flex items-center gap-1"><Layers size={11} />Module</div>
+        <div className="text-[14px] text-neutral-700 flex items-center gap-1"><Layers size={11} />Module</div>
         <div className="text-sm font-semibold text-neutral-900 leading-snug break-words">{data.label}</div>
         <div className="text-[14px] text-neutral-900 mt-0.5">
-          {data.count} concept{data.count === 1 ? "" : "s"} &middot; {data.internal} inside &middot; {data.out + data.in} to/from other modules
+          {data.count} concept{data.count === 1 ? "" : "s"}, {data.internal} inside, {data.out + data.in} to/from other modules
         </div>
         <div className="flex items-center gap-2 mt-1.5">
           <button onClick={(e) => { e.stopPropagation(); data.onExpand(); }} className="nodrag px-1.5 py-0.5 rounded bg-white/80 border border-slate-300 text-[14px] text-neutral-900 hover:bg-white">Unfold</button>
@@ -4888,7 +4888,7 @@ function ModelEditorLists({ concepts, edges, basic, updateConcept, updateEdge, o
             {!shownConcepts.length && <p className="px-3 py-2 text-sm text-neutral-700">{tr("No concept matches this search.")}</p>}
             {groups.map((g) => (
               <div key={g.key} className="mb-2 last:mb-0">
-                {modules.length > 1 && <div className="px-3 pt-2 pb-1 text-[12px] font-semibold uppercase tracking-wide text-neutral-500">{g.label}</div>}
+                {modules.length > 1 && <div className="px-3 pt-2 pb-1 text-[12px] font-semibold text-neutral-500">{g.label}</div>}
                 <ProgressiveList items={g.items} render={(c) => (
                   <EditorConceptRow
                     key={c.id} c={c} deg={degree.get(c.id) || { in: 0, out: 0 }} open={focus === c.id}
@@ -6720,7 +6720,7 @@ function NetworkTabInner({
               <div className="flex items-center gap-2">
                 <span className="w-4 h-4 rounded border" style={{ background: sty.bg, borderColor: sty.border }} />
                 <div>
-                  <div className="text-[14px] uppercase tracking-wide text-neutral-600">{tr("Folded module")}</div>
+                  <div className="text-[14px] text-neutral-600">{tr("Folded module")}</div>
                   <div className="text-sm font-semibold text-neutral-900">{m?.label}</div>
                 </div>
               </div>
@@ -6741,7 +6741,7 @@ function NetworkTabInner({
                 <div>
                   <div className="font-semibold text-neutral-900 mb-1">{tr("Links with other modules")}</div>
                   {[...st.partners.entries()].map(([k, v]) => (
-                    <div key={k} className="flex justify-between px-1.5"><span className="truncate">{labelOf.get(k) || k}</span><span className="font-mono text-neutral-700">{v.out} out &middot; {v.in} in</span></div>
+                    <div key={k} className="flex justify-between px-1.5"><span className="truncate">{labelOf.get(k) || k}</span><span className="font-mono text-neutral-700">{v.out} out, {v.in} in</span></div>
                   ))}
                 </div>
               )}
@@ -6810,10 +6810,10 @@ function NetworkTabInner({
             </Btn>
             {layoutMenuOpen && (
               <div className="absolute z-30 mt-1 w-72 bg-white border border-slate-200 rounded-md shadow-lg py-1">
-                <p className="px-3 pt-1 pb-0.5 text-[14px] font-semibold uppercase tracking-wide text-neutral-600">{tr("Smart layouts")}</p>
+                <p className="px-3 pt-1 pb-0.5 text-[14px] font-semibold text-neutral-600">{tr("Smart layouts")}</p>
                 {FCM_LAYOUT_MODES.map((m) => (
                   <button key={m.id} onClick={() => runLayout(`fcm:${m.id}`)} className="w-full text-left px-3 py-1.5 hover:bg-slate-50 flex items-start gap-2">
-                    <Sparkles size={13} className="mt-0.5 shrink-0 text-lagoon-700" />
+                    <Info size={13} className="mt-0.5 shrink-0 text-lagoon-700" />
                     <span className="min-w-0">
                       <span className="block text-xs font-medium text-neutral-900">{m.label}{m.id === "readable" ? <span className="ml-1.5 text-[14px] font-normal text-neutral-600">(recommended)</span> : null}</span>
                       <span className="block text-[14px] leading-snug text-neutral-600">{m.hint}</span>
@@ -6823,7 +6823,7 @@ function NetworkTabInner({
                 {!basic && (
                   <>
                     <div className="my-1 border-t border-slate-200" />
-                    <p className="px-3 pt-0.5 pb-0.5 text-[14px] font-semibold uppercase tracking-wide text-neutral-600">{tr("Classic")}</p>
+                    <p className="px-3 pt-0.5 pb-0.5 text-[14px] font-semibold text-neutral-600">{tr("Classic")}</p>
                     <button onClick={() => runLayout("hier-td")} className="w-full text-left px-3 py-1.5 text-xs hover:bg-slate-50 flex items-center gap-2"><GitBranch size={13} />{tr("Layered, top to bottom")}</button>
                     <button onClick={() => runLayout("hier-lr")} className="w-full text-left px-3 py-1.5 text-xs hover:bg-slate-50 flex items-center gap-2"><GitBranch size={13} className="rotate-90" />{tr("Layered, left to right")}</button>
                     <button onClick={() => runLayout("circular")} className="w-full text-left px-3 py-1.5 text-xs hover:bg-slate-50 flex items-center gap-2"><LayoutGrid size={13} />{tr("Circle")}</button>
@@ -6839,20 +6839,20 @@ function NetworkTabInner({
             </Btn>
             {viewMenuOpen && (
               <div className="absolute z-30 mt-1 w-72 max-h-[70vh] overflow-auto bg-white border border-slate-200 rounded-md shadow-lg py-1 text-xs">
-                <p className="px-3 pt-1 pb-0.5 text-[14px] font-semibold uppercase tracking-wide text-neutral-600">{tr("Style")}</p>
+                <p className="px-3 pt-1 pb-0.5 text-[14px] font-semibold text-neutral-600">{tr("Style")}</p>
                 <MenuChoice checked={figureStyle} onClick={() => setFigureStyle(true)} label="Figure" hint={tr("Clean, name-only cards; ready for a paper or slide")} />
                 <MenuChoice checked={!figureStyle} onClick={() => setFigureStyle(false)} label="Editing" hint={tr("Larger cards that also show each concept's value")} />
-                <p className="px-3 pt-1.5 pb-0.5 text-[14px] font-semibold uppercase tracking-wide text-neutral-600">{tr("Lines")}</p>
+                <p className="px-3 pt-1.5 pb-0.5 text-[14px] font-semibold text-neutral-600">{tr("Lines")}</p>
                 <MenuChoice checked={edgeStyle === "curved"} onClick={() => setEdgeStyle("curved")} label={figureStyle ? "Direct" : "Curved"} hint={figureStyle ? tr("Straight, bending only around cards in the way") : tr("Gently curved")} />
                 <MenuChoice checked={edgeStyle === "orthogonal"} onClick={() => setEdgeStyle("orthogonal")} label={tr("Right angles")} hint={tr("Horizontal and vertical segments")} />
                 <MenuChoice checkbox checked={!hideEdgeLabels} onClick={() => setHideEdgeLabels((v) => !v)} label={tr("Show weights")} hint={tr("The number on each relationship")} />
                 <MenuChoice checkbox checked={showMiniMap} onClick={() => setShowMiniMap(!showMiniMap)} label={tr("Overview map")} hint={tr("A small map of the whole model in the corner")} />
-                <p className="px-3 pt-1.5 pb-0.5 text-[14px] font-semibold uppercase tracking-wide text-neutral-600">{tr("Moving cards")}</p>
+                <p className="px-3 pt-1.5 pb-0.5 text-[14px] font-semibold text-neutral-600">{tr("Moving cards")}</p>
                 <MenuChoice checkbox checked={snapPrefs.guides} onClick={() => setSnapPref("guides", !snapPrefs.guides)} label={tr("Alignment guides")} hint={tr("A dragged card lines up with the cards around it; hold Alt to place it freely")} />
                 <MenuChoice checkbox checked={snapPrefs.grid} onClick={() => setSnapPref("grid", !snapPrefs.grid)} label={tr("Snap to grid")} hint={tr("Cards land on a 20-point grid")} />
                 {setCollapsedModules && moduleKeysInView.length >= 2 && (
                   <>
-                    <p className="px-3 pt-1.5 pb-0.5 text-[14px] font-semibold uppercase tracking-wide text-neutral-600">{tr("Modules")}</p>
+                    <p className="px-3 pt-1.5 pb-0.5 text-[14px] font-semibold text-neutral-600">{tr("Modules")}</p>
                     <MenuChoice checked={structure === "full"} onClick={() => showStructure("full")} label={tr("Full model")} hint={tr("Every concept on the map")} />
                     <MenuChoice checked={structure === "overview"} onClick={() => showStructure("overview")} label={tr("Module overview")} hint={tr("Every module folded into one block")} />
                     {folded.modules.map((m) => (
@@ -6862,7 +6862,7 @@ function NetworkTabInner({
                 )}
                 {setDisplayMode && (
                   <>
-                    <p className="px-3 pt-1.5 pb-0.5 text-[14px] font-semibold uppercase tracking-wide text-neutral-600">{tr("Outside the analysis scope")}</p>
+                    <p className="px-3 pt-1.5 pb-0.5 text-[14px] font-semibold text-neutral-600">{tr("Outside the analysis scope")}</p>
                     <MenuChoice checked={displayMode === "hide"} onClick={() => setDisplayMode("hide")} label="Hide" hint={tr("Show only the concepts being analysed")} />
                     <MenuChoice checked={displayMode === "focus"} onClick={() => setDisplayMode("focus")} label="Fade" hint={tr("Keep everything, fade what is not analysed")} />
                   </>
@@ -6924,9 +6924,9 @@ function NetworkTabInner({
 
         {layoutReport && (
           <p className="mb-2 text-[14px] text-neutral-900 bg-slate-50 border border-slate-200 rounded px-2 py-1 flex items-center gap-2" title={`Layout score ${layoutReport.score} (higher is better): -10 x crossings, -5 x overlapping cards, -5 x label clashes, -2 x mean edge length, +3 x cluster separation (${layoutReport.clusterSeparation}), +3 x centrality visibility (${layoutReport.centralityVisibility}), +2 x hierarchy visibility (${layoutReport.hierarchyVisibility}). Crossings include lines running through a card.`}>
-            <Sparkles size={13} className="text-lagoon-700 shrink-0" />
+            <Info size={13} className="text-lagoon-700 shrink-0" />
             <span className="flex-1">
-              {FCM_LAYOUT_MODES.find((m) => m.id === layoutReport.mode)?.label} layout: {layoutReport.crossings} crossing{layoutReport.crossings === 1 ? "" : "s"}, {layoutReport.nodeOverlaps} overlapping card{layoutReport.nodeOverlaps === 1 ? "" : "s"}, {layoutReport.communities} group{layoutReport.communities === 1 ? "" : "s"}, {layoutReport.feedbackLoops} feedback structure{layoutReport.feedbackLoops === 1 ? "" : "s"} &middot; {(layoutReport.ms / 1000).toFixed(1)} s. Undo (Ctrl+Z) restores the previous arrangement.
+              {FCM_LAYOUT_MODES.find((m) => m.id === layoutReport.mode)?.label} layout: {layoutReport.crossings} crossing{layoutReport.crossings === 1 ? "" : "s"}, {layoutReport.nodeOverlaps} overlapping card{layoutReport.nodeOverlaps === 1 ? "" : "s"}, {layoutReport.communities} group{layoutReport.communities === 1 ? "" : "s"}, {layoutReport.feedbackLoops} feedback structure{layoutReport.feedbackLoops === 1 ? "" : "s"}, {(layoutReport.ms / 1000).toFixed(1)} s. Undo (Ctrl+Z) restores the previous arrangement.
             </span>
             <button onClick={() => setLayoutReport(null)} className="text-neutral-600 hover:text-neutral-900" title={tr("Dismiss")}><X size={12} /></button>
           </p>
@@ -6984,7 +6984,7 @@ function NetworkTabInner({
             <>
               <div className="absolute top-4 left-5 z-10 pointer-events-none">
                 <p className="text-xl font-semibold text-neutral-900">{modelName}</p>
-                <p className="text-sm text-neutral-600">{concepts.length} concepts &middot; {edges.length} relationships &middot; hover a concept to see its connections</p>
+                <p className="text-sm text-neutral-600">{concepts.length} concepts, {edges.length} relationships, hover a concept to see its connections</p>
               </div>
               <button onClick={exitPresent} className="absolute top-4 right-5 z-10 inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white/90 px-3 py-1.5 text-sm text-neutral-900 shadow-sm hover:bg-white" title={tr("Leave the presentation (Esc)")}>
                 <X size={15} />{tr("Exit")} <span className="text-neutral-500">(Esc)</span>
@@ -7077,7 +7077,7 @@ function NetworkTabInner({
         {/* The next useful step while building, in one line under the map. */}
         {!present && buildHint && (
           <p className="mt-2 px-1 flex items-start gap-1.5 text-[14px] text-lagoon-900">
-            <Sparkles size={14} className="text-lagoon-600 shrink-0 mt-0.5" /><span>{buildHint}</span>
+            <Info size={14} className="text-lagoon-600 shrink-0 mt-0.5" /><span>{buildHint}</span>
           </p>
         )}
         <div className="flex items-center gap-4 text-[14px] text-neutral-700 mt-1.5 px-1 flex-wrap">
@@ -9222,7 +9222,7 @@ function MonteCarloTab({ concepts, edges, scenarios, activeScenarioId, settings,
                   The model was run {result.runs} times, each time with every relationship weight changed at random by up to ±{result.config?.weightSpread ?? weightSpread}{(result.config?.initialSpread ?? 0) > 0 ? ` and every starting value by up to ±${result.config.initialSpread}` : ""}. This mimics how unsure the participants could be about the exact strengths. Overall the picture is <strong>{verdict}</strong>.
                 </p>
                 <ul className="text-xs text-neutral-900 leading-relaxed space-y-1 list-disc pl-5">
-                  <li>{rate >= 0.99 ? tr("Every run settled, so the end states below are real resting points.") : `${Math.round(rate * 100)}% of the runs settled. The others kept moving, so read their values with care.`}</li>
+                  <li>{rate >= 0.99 ? tr("Every run settled, so the end states below are resting points.") : `${Math.round(rate * 100)}% of the runs settled. The others kept moving, so read their values with care.`}</li>
                   <li>{firm.length ? <><strong>{firm.length} of {pc.length} concepts</strong> end up in almost the same place in nearly every run (within 0.1){firm.length < pc.length ? <>, for example {names(firm)}</> : ""}. You can rely on these.</> : tr("No concept ends in the same place in nearly every run: the outcome depends strongly on the exact weights.")}</li>
                   {loose.length > 0 && <li><strong>{tr("Most uncertain:")}</strong> {names(loose)}. In 9 out of 10 runs {loose.length === 1 ? "it ends" : "they end"} somewhere in a band of 0.3 or wider, so the exact level is not settled by the model.</li>}
                   {flips.length > 0 ? <li><strong>{tr("Could go either way:")}</strong> {names(flips)} {flips.length === 1 ? "ends" : "end"} above 0 in some runs and below 0 in others. Whether {flips.length === 1 ? "it rises or falls" : "these rise or fall"} depends on weights the group is unsure about, which makes {flips.length === 1 ? "it" : "them"} a good topic for discussion.</li>
@@ -9237,11 +9237,11 @@ function MonteCarloTab({ concepts, edges, scenarios, activeScenarioId, settings,
               <h3 className="font-semibold text-sm">
                 Results: {result.scenarioName}
                 <span className="ml-2 font-normal text-neutral-600 text-xs">
-                  {result.runs} runs · {result.convergedCount} converged ({Math.round(result.convergenceRate * 100)}%) · {result.seconds?.toFixed(1)}s
+                  {result.runs} runs, {result.convergedCount} converged ({Math.round(result.convergenceRate * 100)}%), {result.seconds?.toFixed(1)}s
                 </span>
                 {result.config && (
                   <span className="block font-normal text-neutral-600 text-xs mt-0.5">
-                    Weights ±{result.config.weightSpread}{result.config.initialSpread > 0 ? `, starting values ±${result.config.initialSpread}` : ""} · seed {result.config.seed} · transfer function {transferFunctionLabel(result.settingsUsed || settings)}, {(result.settingsUsed || settings).mode || "synchronous"}
+                    Weights ±{result.config.weightSpread}{result.config.initialSpread > 0 ? `, starting values ±${result.config.initialSpread}` : ""}, seed {result.config.seed}, transfer function {transferFunctionLabel(result.settingsUsed || settings)}, {(result.settingsUsed || settings).mode || "synchronous"}
                   </span>
                 )}
               </h3>
@@ -9250,7 +9250,7 @@ function MonteCarloTab({ concepts, edges, scenarios, activeScenarioId, settings,
             {result.convergedCount < result.runs && (
               <p className="text-[14px] text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1 mb-3">
                 {result.runs - result.convergedCount} of {result.runs} runs did not settle to a stable equilibrium within the iteration limit. Their final values are still included below, but treat them with extra caution.
-                {result.divergedCount > 0 && ` ${result.divergedCount} of these ran away (passed ±${LINEAR_DIVERGENCE_LIMIT} with no squashing function) and were stopped there, so their values are the stopping point rather than a real end state, and the mean and spread are not meaningful for those concepts.`}
+                {result.divergedCount > 0 && ` ${result.divergedCount} of these ran away (passed ±${LINEAR_DIVERGENCE_LIMIT} with no squashing function) and were stopped there, so their values are the stopping point rather than an end state, and the mean and spread are not meaningful for those concepts.`}
               </p>
             )}
             <div className="overflow-auto">
@@ -9314,7 +9314,7 @@ function MonteCarloTab({ concepts, edges, scenarios, activeScenarioId, settings,
           <div className="space-y-2">
             <p>{tr("Every relationship weight in this model is a judgment, elicited from a stakeholder, drawn from literature, or estimated, not a measured physical constant.")} <strong>{tr("Monte Carlo simulation")}</strong> {tr("asks how much that uncertainty matters: it re-runs the model many times, each time nudging every weight by a small random amount, and records where every concept settles each time. The spread of results across all those runs is the model's own answer to \"how much does the exact number picked for each weight actually matter?\"")}</p>
             <p>{tr("A concept whose result barely moves across runs is")} <strong>{"robust"}</strong> {tr("to weight uncertainty: the nominal (as-recorded) estimate can be trusted even if any one weight is a bit off. A concept whose result swings widely is")} <strong>{tr("sensitive")}</strong> {tr("to weight uncertainty: reporting the nominal estimate alone is misleading without also giving the range it could plausibly fall in.")}</p>
-            <p>{tr("This asks a different question from the Sensitivity Analysis tab, which moves one concept or one weight deliberately, one at a time, to find leverage points. Monte Carlo moves every weight at once, at random, the way real uncertainty in an elicited weight actually behaves. It's a check on how much to trust a result, not a search for where to intervene.")}</p>
+            <p>{tr("This asks a different question from the Sensitivity Analysis tab, which moves one concept or one weight deliberately, one at a time, to find leverage points. Monte Carlo moves every weight at once, at random, the way uncertainty in an elicited weight behaves. It's a check on how much to trust a result, not a search for where to intervene.")}</p>
           </div>
           <div className="pt-2 border-t border-slate-100">
             <p className="font-medium text-neutral-900 mb-1.5">{tr("Steps")}</p>
@@ -9383,7 +9383,7 @@ function classifyStability(series, converged, threshold, iterationsRun, diverged
     return { status: "Stable Equilibrium", detail: tr("The system converged to a fixed point: every concept's activation stopped changing (within the convergence threshold).") };
   }
   if (diverged) {
-    return { status: "Divergence", detail: `Activation grew without bound. With no squashing function nothing holds a concept within -1 to +1, so the run was stopped at iteration ${iterationsRun}, once a concept passed ±${LINEAR_DIVERGENCE_LIMIT}. The feedback in these weights amplifies itself on every pass: this is the model's real linear dynamics, not a numerical error, and it is exactly what a squashing function normally hides.` };
+    return { status: "Divergence", detail: `Activation grew without bound. With no squashing function nothing holds a concept within -1 to +1, so the run was stopped at iteration ${iterationsRun}, once a concept passed ±${LINEAR_DIVERGENCE_LIMIT}. The feedback in these weights amplifies itself on every pass: this is the model's own linear dynamics, not a numerical error, and it is exactly what a squashing function normally hides.` };
   }
   const ids = series.length ? Object.keys(series[series.length - 1].values) : [];
   for (let period = 1; period <= 4; period++) {
@@ -9620,7 +9620,7 @@ function BaselineEquilibriumTab({
 
       {!result && allInitialZero && !sharedHasOverrides && (
         <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-xs text-neutral-900">
-          <strong>{tr("Every concept is currently at 0.")}</strong> That's a valid, deliberate setup for checking the model's structure in isolation, and it has one unavoidable mathematical consequence worth knowing before you run it: with tanh(0) = sigmoid(0) = 0 and no concept locked or forced, activation cannot appear from nothing, so the run below will converge back to exactly 0 in a single step, for either squash function. That's not a bug; it's the same reason a system sitting still at rest doesn't spontaneously start moving. To see the causal structure actually produce something, either give one or more concepts a real starting value in the initial state vector below (or on the <button onClick={() => setTab("editor")} className="underline font-medium">{tr("Model editor tab")}</button>{tr(") reflecting an observed/elicited current condition, or hold a concept active for a full run via a driver on the")} <button onClick={() => setTab("scenarios")} className="underline font-medium">Scenarios &amp; Simulation tab</button>.
+          <strong>{tr("Every concept is currently at 0.")}</strong> That's a valid, deliberate setup for checking the model's structure in isolation, and it has one unavoidable mathematical consequence worth knowing before you run it: with tanh(0) = sigmoid(0) = 0 and no concept locked or forced, activation cannot appear from nothing, so the run below will converge back to exactly 0 in a single step, for either squash function. That's not a bug; it's the same reason a system sitting still at rest doesn't spontaneously start moving. To see the causal structure actually produce something, either give one or more concepts a non-zero starting value in the initial state vector below (or on the <button onClick={() => setTab("editor")} className="underline font-medium">{tr("Model editor tab")}</button>{tr(") reflecting an observed/elicited current condition, or hold a concept active for a full run via a driver on the")} <button onClick={() => setTab("scenarios")} className="underline font-medium">Scenarios &amp; Simulation tab</button>.
         </div>
       )}
 
@@ -9792,7 +9792,7 @@ function BaselineEquilibriumTab({
           <div className={`rounded-lg border p-4 ${result.converged ? "bg-lagoon-50 border-lagoon-200" : stability?.status === "Oscillation" ? "bg-amber-50 border-amber-200" : "bg-rose-50 border-rose-200"}`}>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <span className={`text-base font-semibold ${stabilityColor}`}>{result.converged ? tr("The system settles") : result.diverged ? tr("The system runs away") : stability?.status === "Oscillation" ? tr("The system keeps oscillating") : tr("The system does not settle")}</span>
-              <span className="text-xs text-neutral-700">{result.converged ? `after ${result.iterationsRun} iteration${result.iterationsRun === 1 ? "" : "s"}` : `stopped after ${result.iterationsRun} iterations`} &middot; {stability.status}</span>
+              <span className="text-xs text-neutral-700">{result.converged ? `after ${result.iterationsRun} iteration${result.iterationsRun === 1 ? "" : "s"}` : `stopped after ${result.iterationsRun} iterations`}, {stability.status}</span>
             </div>
             <p className="text-xs text-neutral-900 mt-1.5">{equilibriumExplanation}</p>
             {(() => {
@@ -12681,8 +12681,8 @@ function TransitionPointAnalysisTab({ concepts, edges, scenarios, activeScenario
               <Btn variant="outline" onClick={exportSlopeCSV}><Download size={13} />Marginal benefit curves (CSV)</Btn>
               <Btn variant="outline" onClick={exportTableCSV}><Download size={13} />TP table (CSV)</Btn>
               <Btn variant="outline" onClick={exportRankingsCSV} disabled={!kpis}><Download size={13} />Rankings (CSV)</Btn>
-              <Btn variant="outline" onClick={() => openFigureFromFold("se.fold.tpAdvanced", () => responseChartRef.current, "transition-response-curves.png", figResponse, { title: figResponse.title || `Response curves: ${result.interventionName} (${transitionRangeLabel(result.direction)})`, subtitle: `Transition Point Analysis · outcomes: ${chartRows.map((r) => r.outcomeName).join(", ")}` })}><Download size={13} />Response chart ({figResponse.format.toUpperCase()})</Btn>
-              <Btn variant="outline" onClick={() => openFigureFromFold("se.fold.tpAdvanced", () => slopeChartRef.current, "transition-marginal-benefit.png", figSlope, { title: figSlope.title || `Marginal benefit: ${result.interventionName}`, subtitle: `Transition Point Analysis · outcomes: ${chartRows.map((r) => r.outcomeName).join(", ")}` })}><Download size={13} />Marginal chart ({figSlope.format.toUpperCase()})</Btn>
+              <Btn variant="outline" onClick={() => openFigureFromFold("se.fold.tpAdvanced", () => responseChartRef.current, "transition-response-curves.png", figResponse, { title: figResponse.title || `Response curves: ${result.interventionName} (${transitionRangeLabel(result.direction)})`, subtitle: `Transition Point Analysis, outcomes: ${chartRows.map((r) => r.outcomeName).join(", ")}` })}><Download size={13} />Response chart ({figResponse.format.toUpperCase()})</Btn>
+              <Btn variant="outline" onClick={() => openFigureFromFold("se.fold.tpAdvanced", () => slopeChartRef.current, "transition-marginal-benefit.png", figSlope, { title: figSlope.title || `Marginal benefit: ${result.interventionName}`, subtitle: `Transition Point Analysis, outcomes: ${chartRows.map((r) => r.outcomeName).join(", ")}` })}><Download size={13} />Marginal chart ({figSlope.format.toUpperCase()})</Btn>
             </div>
             <p className="text-[14px] text-neutral-600 mt-2">{tr("The chart buttons open the figure editor, which saves PNG, SVG or PDF. The CSV files hold the data behind the charts.")}</p>
           </FoldableBox>
@@ -12708,25 +12708,25 @@ function TransitionPointAnalysisTab({ concepts, edges, scenarios, activeScenario
                   </div>
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                     <div className="border border-slate-200 rounded-lg p-3">
-                      <div className="text-[14px] text-neutral-600 font-medium uppercase tracking-wide">{tr("Earliest transition point")}</div>
+                      <div className="text-[14px] text-neutral-600 font-medium">{tr("Earliest transition point")}</div>
                       <div className="text-sm font-semibold mt-0.5">{kpis.earliest.outcomeName}</div>
                       <div className="text-xs font-mono text-neutral-700">TP = {round2(kpis.earliest.tp)}</div>
                       <div className="text-[14px] text-neutral-600 mt-1">{tr("Returns diminish soonest.")}</div>
                     </div>
                     <div className="border border-slate-200 rounded-lg p-3">
-                      <div className="text-[14px] text-neutral-600 font-medium uppercase tracking-wide">{tr("Latest transition point")}</div>
+                      <div className="text-[14px] text-neutral-600 font-medium">{tr("Latest transition point")}</div>
                       <div className="text-sm font-semibold mt-0.5">{kpis.latest.outcomeName}</div>
                       <div className="text-xs font-mono text-neutral-700">TP = {round2(kpis.latest.tp)}</div>
                       <div className="text-[14px] text-neutral-600 mt-1">{tr("Benefit keeps building longest.")}</div>
                     </div>
                     <div className="border border-slate-200 rounded-lg p-3">
-                      <div className="text-[14px] text-neutral-600 font-medium uppercase tracking-wide">{tr("Highest total effect")}</div>
+                      <div className="text-[14px] text-neutral-600 font-medium">{tr("Highest total effect")}</div>
                       <div className="text-sm font-semibold mt-0.5">{kpis.highestEffect.outcomeName}</div>
                       <div className="text-xs font-mono text-neutral-700">{kpis.highestEffect.effect >= 0 ? "+" : ""}{round2(kpis.highestEffect.effect)}</div>
                       <div className="text-[14px] text-neutral-600 mt-1">{tr("Largest equilibrium change.")}</div>
                     </div>
                     <div className="border border-slate-200 rounded-lg p-3">
-                      <div className="text-[14px] text-neutral-600 font-medium uppercase tracking-wide" title={tr("Efficiency = Total Effect / Transition Point (TP). How much this outcome changed overall, relative to the intensity from which further effort pays off markedly less. A high efficiency means a small nudge produces a big change; a low one means most of the intervention's range is spent for comparatively little. Sign matches the effect: a negative efficiency means the outcome got worse, not better.")}>{tr("Most efficient lever")} <HelpCircle size={10} className="inline text-neutral-500" /></div>
+                      <div className="text-[14px] text-neutral-600 font-medium" title={tr("Efficiency = Total Effect / Transition Point (TP). How much this outcome changed overall, relative to the intensity from which further effort pays off markedly less. A high efficiency means a small nudge produces a big change; a low one means most of the intervention's range is spent for comparatively little. Sign matches the effect: a negative efficiency means the outcome got worse, not better.")}>{tr("Most efficient lever")} <HelpCircle size={10} className="inline text-neutral-500" /></div>
                       <div className="text-sm font-semibold mt-0.5">{kpis.mostEfficient.outcomeName}</div>
                       <div className="text-xs font-mono text-neutral-700">Efficiency = {round2(kpis.mostEfficient.efficiency)}</div>
                       <div className="text-[14px] text-neutral-600 mt-1">{tr("Effect size / required intensity.")}</div>
@@ -12778,7 +12778,7 @@ function TransitionPointAnalysisTab({ concepts, edges, scenarios, activeScenario
                       setFigResponseBusy(true);
                       openFigureEditor(responseChartRef.current, "transition-response-curves.png", figResponse, {
                         title: figResponse.title || `Response curves: ${result.interventionName} (${transitionRangeLabel(result.direction)})`,
-                        subtitle: `Transition Point Analysis · outcomes: ${chartRows.map((r) => r.outcomeName).join(", ")}`,
+                        subtitle: `Transition Point Analysis, outcomes: ${chartRows.map((r) => r.outcomeName).join(", ")}`,
                       });
                       setFigResponseBusy(false);
                     }}
@@ -12828,7 +12828,7 @@ function TransitionPointAnalysisTab({ concepts, edges, scenarios, activeScenario
                       setFigSlopeBusy(true);
                       openFigureEditor(slopeChartRef.current, "transition-marginal-benefit.png", figSlope, {
                         title: figSlope.title || `Marginal benefit: ${result.interventionName}`,
-                        subtitle: `Transition Point Analysis · outcomes: ${chartRows.map((r) => r.outcomeName).join(", ")}`,
+                        subtitle: `Transition Point Analysis, outcomes: ${chartRows.map((r) => r.outcomeName).join(", ")}`,
                       });
                       setFigSlopeBusy(false);
                     }}
@@ -13686,7 +13686,7 @@ function TransitionPathwaysTab({ concepts, edges, settings, config, setConfig, r
                 <div key={a.key} className="rounded-md border border-slate-200 p-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className={`text-[14px] px-1.5 py-0.5 rounded-full border ${a.badge}`} title={a.rule}>{a.label}</span>
-                    <span className="text-[14px] text-neutral-600">{s.counts[a.key]} pathway{s.counts[a.key] === 1 ? "" : "s"} &middot; {a.ranking.toLowerCase()}</span>
+                    <span className="text-[14px] text-neutral-600">{s.counts[a.key]} pathway{s.counts[a.key] === 1 ? "" : "s"}, {a.ranking.toLowerCase()}</span>
                   </div>
                   <p className="text-[14px] text-neutral-600 mt-1 mb-1.5">{a.purpose}</p>
                   {s.ranked[a.key].length === 0 ? (
@@ -13882,7 +13882,7 @@ function TransitionPathwaysTab({ concepts, edges, settings, config, setConfig, r
                       setFigPlaneBusy(true);
                       openFigureEditor(planeRef.current, "transition-pathways-effort-gain.png", figPlane, {
                         title: figPlane.title || tr("Transition Pathways: Effort-Gain Plane"),
-                        subtitle: `${pathwayContextLine} · ${s.counts.admissible} of ${s.counts.total} pathways admissible`,
+                        subtitle: `${pathwayContextLine}, ${s.counts.admissible} of ${s.counts.total} pathways admissible`,
                       });
                       setFigPlaneBusy(false);
                     }}
@@ -14172,7 +14172,7 @@ function TransitionPathwaysTab({ concepts, edges, settings, config, setConfig, r
               <Btn variant="outline" onClick={exportStagesCSV} disabled={!selected}><Download size={13} />Selected pathway stages (CSV)</Btn>
               <Btn variant="outline" onClick={exportLeversCSV}><Download size={13} />Lever profiles (CSV)</Btn>
               <Btn variant="outline" onClick={exportPortfoliosCSV}><Download size={13} />Portfolios (CSV)</Btn>
-              <Btn variant="outline" onClick={() => openFigureFromFold(() => setAdvancedOpen(true), () => planeRef.current, "transition-pathways-effort-gain.png", figPlane, { title: figPlane.title || tr("Transition Pathways: Effort-Gain Plane"), subtitle: `${pathwayContextLine} · ${s.counts.admissible} of ${s.counts.total} pathways admissible` })}><Download size={13} />Effort-gain plane ({figPlane.format.toUpperCase()})</Btn>
+              <Btn variant="outline" onClick={() => openFigureFromFold(() => setAdvancedOpen(true), () => planeRef.current, "transition-pathways-effort-gain.png", figPlane, { title: figPlane.title || tr("Transition Pathways: Effort-Gain Plane"), subtitle: `${pathwayContextLine}, ${s.counts.admissible} of ${s.counts.total} pathways admissible` })}><Download size={13} />Effort-gain plane ({figPlane.format.toUpperCase()})</Btn>
               <Btn variant="outline" onClick={() => openFigureFromFold(() => setAdvancedOpen(true), () => trajectoryRef.current, "transition-pathway-trajectory.png", figTrajectory, { title: figTrajectory.title || `Outcome trajectory: ${selectedLabel}`, subtitle: pathwayContextLine })} disabled={!selected}><Download size={13} />Selected trajectory ({figTrajectory.format.toUpperCase()})</Btn>
               <Btn variant="outline" onClick={() => openFigureFromFold(() => setAdvancedOpen(true), () => accrualRef.current, "transition-pathway-benefit-accrual.png", figAccrual, { title: figAccrual.title || `Benefit accrual: ${selectedLabel}`, subtitle: `Early Benefit Index ${fmtNum(selected?.ebi)}` })} disabled={!selected || !trajectory || trajectory.accrual.length <= 1}><Download size={13} />Selected benefit accrual ({figAccrual.format.toUpperCase()})</Btn>
             </div>
@@ -14274,7 +14274,7 @@ function GettingStartedGuide({ steps, tab, collapsed, setCollapsed, onClose, onG
         {steps.map((st) => {
           const isCurrent = st === current;
           return (
-            <li key={st.id} className={`text-xs ${isCurrent ? "rounded-md bg-coral-50 border border-coral-200 p-2" : ""}`}>
+            <li key={st.id} className={`text-xs ${isCurrent ? "rounded-md bg-slate-50 border border-slate-300 p-2" : ""}`}>
               <div className="flex items-start gap-1.5">
                 {st.done ? <CheckCircle2 size={14} className="text-green-600 shrink-0 mt-px" /> : <Circle size={14} className={`${isCurrent ? "text-coral-600" : "text-slate-300"} shrink-0 mt-px`} />}
                 <span className={st.done ? "text-neutral-600 line-through" : "font-medium text-neutral-900"}>{st.title}</span>
@@ -14327,7 +14327,7 @@ function ModelLibraryDialog({ library, activeId, onOpen, onNew, onOpenExample, o
         </div>
         <div className="flex flex-wrap gap-2 px-5 py-3 border-b border-slate-100">
           <Btn onClick={onNew}><FilePlus size={14} />{tr("New model")}</Btn>
-          {onOpenExample && <Btn variant="outline" onClick={onOpenExample} title={tr("Adds a small local food system map, with illustrative values, as a new model")}><Sparkles size={14} />{tr("Open an example")}</Btn>}
+          {onOpenExample && <Btn variant="outline" onClick={onOpenExample} title={tr("Adds a small local food system map, with illustrative values, as a new model")}>{tr("Open an example")}</Btn>}
           <Btn variant="outline" onClick={onImport} title={tr("Open a .json file saved with Export JSON, as a new model")}><Upload size={14} />{tr("Import a file")}</Btn>
           <Btn variant="outline" onClick={onExport} title={tr("Download the open model as a .json file")}><Download size={14} />{tr("Export the open model")}</Btn>
           <Btn variant="outline" onClick={onCombine} disabled={(library?.models.length || 0) < 2} title={tr("Aggregate two or more of these models into one group map")}><Merge size={14} />{tr("Combine maps")}</Btn>
@@ -14348,8 +14348,8 @@ function ModelLibraryDialog({ library, activeId, onOpen, onNew, onOpenExample, o
                     />
                   ) : (
                     <button onClick={() => onOpen(m.id)} className="text-left w-full" title={open ? tr("This model is open") : tr("Open this model")}>
-                      <span className="block text-sm font-medium text-neutral-900 truncate">{m.name}{open && <span className="ml-2 text-[14px] font-semibold uppercase tracking-wide text-lagoon-700">{tr("open")}</span>}</span>
-                      <span className="block text-[14px] text-neutral-600">{m.concepts} concept{m.concepts === 1 ? "" : "s"}, {m.relationships} relationship{m.relationships === 1 ? "" : "s"} &middot; saved {when(m.updatedAt)}</span>
+                      <span className="block text-sm font-medium text-neutral-900 truncate">{m.name}{open && <span className="ml-2 text-[14px] font-semibold text-lagoon-700">{tr("open")}</span>}</span>
+                      <span className="block text-[14px] text-neutral-600">{m.concepts} concept{m.concepts === 1 ? "" : "s"}, {m.relationships} relationship{m.relationships === 1 ? "" : "s"}, saved {when(m.updatedAt)}</span>
                     </button>
                   )}
                 </div>
@@ -16131,7 +16131,7 @@ function SpaghettiEngineApp() {
                   on ? `bg-white ${tone.ring} shadow-[0_2px_10px_-4px_rgba(15,27,61,0.25)]` : "border-transparent hover:bg-white/70 hover:border-slate-200"
                 }`}
               >
-                <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors text-[14px] font-bold ${on ? tone.chipOn : tone.chip}`}>{g.accent ? <GIcon size={15} /> : step}</span>
+                <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors text-[14px] font-bold ${on ? tone.chipOn : tone.chip}`}><GIcon size={15} /></span>
                 <span className={`se-display text-[16px] font-semibold ${on ? "text-ink" : "text-neutral-700 group-hover:text-ink"}`}>{g.label}</span>
               </button>
             );
@@ -16184,7 +16184,6 @@ function SpaghettiEngineApp() {
                 onClick={() => setOpenStep(openStep === g.id ? null : g.id)} aria-expanded={openStep === g.id}
                 className={`w-full flex items-center gap-2.5 px-4 py-2 text-left rounded-none hover:bg-slate-50 ${g.id === activeGroup.id ? "text-ink" : "text-neutral-700"}`}
               >
-                <span className={`w-6 h-6 rounded-md flex items-center justify-center text-[14px] font-bold shrink-0 ${g.id === activeGroup.id ? tone.chipOn : tone.chip}`}>{gi + 1}</span>
                 <span className="flex-1 text-[15px] font-semibold leading-tight">{g.label}</span>
                 <ChevronDown size={15} className={`shrink-0 text-neutral-500 transition-transform ${openStep === g.id ? "rotate-180" : ""}`} />
               </button>
@@ -16193,8 +16192,8 @@ function SpaghettiEngineApp() {
                 return (
                   <button
                     key={id} onClick={() => setTab(id)} aria-current={on ? "page" : undefined}
-                    className={`w-full flex items-center gap-2.5 pl-8 pr-2 py-1.5 text-left text-[15px] leading-snug border-l-[3px] transition-colors ${
-                      on ? `bg-slate-100 font-semibold text-ink ${tone.ring}` : "border-transparent text-neutral-700 hover:bg-slate-50 hover:text-ink"
+                    className={`w-full flex items-center gap-2.5 pl-8 pr-2 py-1.5 text-left text-[15px] leading-snug transition-colors ${
+                      on ? "bg-slate-100 font-semibold text-ink" : "text-neutral-700 hover:bg-slate-50 hover:text-ink"
                     }`}
                   >
                     <Icon size={16} className={`shrink-0 ${on ? tone.text : "text-neutral-500"}`} />{label}
@@ -16411,7 +16410,7 @@ function SpaghettiEngineApp() {
                   <div>
                     <p className="text-xs font-semibold text-neutral-900 mb-1.5">{tr("What changes in this scenario")}</p>
                     {scenarioChanges(activeScenario).length === 0 ? (
-                      <p className="text-xs text-neutral-600 italic">{tr("Nothing yet. Add a change below.")}</p>
+                      <p className="text-xs text-neutral-600 italic">{tr("There are no changes yet; add one below.")}</p>
                     ) : (
                       <ul className="flex flex-wrap gap-1.5">
                         {scenarioChanges(activeScenario).map((ch) => (
@@ -16811,7 +16810,7 @@ function SpaghettiEngineApp() {
                 <p><strong>{tr("\"Synergy\" and \"Trade-Off\" describe direction of movement, not whether something got better.")}</strong> {tr("The classification counts how many outcome concepts moved up versus down relative to baseline by more than the threshold. This tool has no notion of which direction is desirable for any given concept, so a scenario that drives a harmful concept (a pollution or loss indicator, for instance) upward is counted exactly as an improvement would be. Apply your own valence to each concept before repeating any of these labels in writing.")}</p>
                 <p><strong>{tr("Effects are differences between two settled states.")}</strong> {tr("Each scenario is run independently from its own starting vector with its own locks and overrides, and the effect shown is scenario equilibrium minus baseline equilibrium, concept by concept. Concepts you have locked are held at their set value for the entire run, so their \"effect\" reflects your intervention rather than the model's response.")}</p>
                 <p><strong>{tr("The labels are count-based thresholds.")}</strong> {tr("Full means every outcome moved the same way, Partial means at least half did, Narrow means at least one did, and any mix of upward and downward movement past the threshold becomes a Trade-Off. A concept moving by slightly more or less than the threshold flips the count, and with few outcomes selected a single concept can change the label.")}</p>
-                <p><strong>{tr("Nothing here is dynamic.")}</strong> {tr("Iteration counts are steps to convergence, not time: a scenario converging in 8 iterations is not \"faster\" in any real-world sense than one converging in 40.")}</p>
+                <p><strong>{tr("Nothing here is dynamic.")}</strong> {tr("Iteration counts are steps to convergence, not time: a scenario converging in 8 iterations is not \"faster\" in any sense of time than one converging in 40.")}</p>
               </MethodPanel>
             </div>
             )}

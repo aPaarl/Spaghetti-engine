@@ -3,12 +3,12 @@
 import React, { useState } from "react";
 import {
   BookOpen, FileText, ScrollText, Download, Mail, Copy, Check, Users, GraduationCap,
-  Microscope, ArrowRight, Landmark, ExternalLink, Gamepad2, Compass, HelpCircle,
-  Share2, Activity, Sparkles, Sprout, ArrowLeft, Merge,
+  Microscope, Landmark, ExternalLink, Gamepad2, Compass, HelpCircle,
+  Sprout, ArrowLeft, Merge,
 } from "lucide-react";
 import pkg from "../package.json";
 import manifest from "./docs-manifest.json";
-import { BrandLockup, BrandHeroArt } from "./brand.jsx";
+import { BrandHeroArt } from "./brand.jsx";
 import { AUDIENCE_PAGES, AUDIENCE_PAGES_NL } from "./audiencePages.js";
 import { t as tr, pick } from "./i18n.js";
 
@@ -48,9 +48,9 @@ const AUDIENCES = [
 ];
 
 const STEPS = [
-  { tab: "editor", icon: Sparkles, title: tr("Start a model"), text: tr("Open the model menu at the top left to start a new model or open one you saved before."), link: tr("Open the Model editor") },
-  { tab: "network", icon: Share2, title: tr("Draw the map"), text: tr("Add concepts, drag to connect them, and set the direction and strength of each relationship."), link: tr("Open the Network tab") },
-  { tab: "equilibrium", icon: Activity, title: tr("See what it implies"), text: tr("Run the baseline to see where the system settles, then test interventions against it."), link: tr("Open Baseline Equilibrium") },
+  { tab: "editor", title: tr("Start a model"), text: tr("Open the model menu at the top left to start a new model or open one you saved before."), link: tr("Open the Model editor") },
+  { tab: "network", title: tr("Draw the map"), text: tr("Add concepts, drag to connect them, and set the direction and strength of each relationship."), link: tr("Open the Network tab") },
+  { tab: "equilibrium", title: tr("See what it implies"), text: tr("Run the baseline to see where the system settles, then test interventions against it."), link: tr("Open Baseline Equilibrium") },
 ];
 
 const jump = (id) => (e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }); };
@@ -61,10 +61,9 @@ function SizeLabel({ doc }) {
   return <>{doc.pages} {tr("pages")}, {mb}</>;
 }
 
-function SectionTitle({ kicker, title, children }) {
+function SectionTitle({ title, children }) {
   return (
     <div className="space-y-1">
-      {kicker && <div className="text-[14px] font-semibold uppercase tracking-[0.12em] text-lagoon-700">{kicker}</div>}
       <h2 className="se-display text-2xl font-bold tracking-tight text-ink">{title}</h2>
       {children && <p className="text-sm text-neutral-600 max-w-2xl">{children}</p>}
     </div>
@@ -99,7 +98,6 @@ function AudiencePage({ id, onBack, onSwitch, onOpenTab, onOpenGuide, onOpenGame
       <header className="flex flex-col sm:flex-row sm:items-center gap-4">
         <div className={`w-16 h-16 rounded-2xl flex items-center justify-center shrink-0 ${meta.tint}`}><Icon size={30} /></div>
         <div className="space-y-1">
-          <div className="text-[14px] font-semibold uppercase tracking-[0.12em] text-lagoon-700">{tr("Who it is for")}</div>
           <h1 className="se-display text-3xl font-bold tracking-tight text-ink">{page.title}</h1>
         </div>
       </header>
@@ -113,12 +111,11 @@ function AudiencePage({ id, onBack, onSwitch, onOpenTab, onOpenGuide, onOpenGame
       <section className="space-y-3">
         <h2 className="se-display text-xl font-bold text-ink">{tr("A typical way of working")}</h2>
         <ol className="space-y-3">
-          {page.steps.map((s, i) => {
+          {page.steps.map((s) => {
             const act = s.action ? actions[s.action] : null;
             const ActIcon = act?.icon;
             return (
               <li key={s.title} className="rounded-2xl bg-white border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center gap-3">
-                <span className="w-8 h-8 rounded-full bg-lagoon-700 text-white flex items-center justify-center text-sm font-bold shrink-0">{i + 1}</span>
                 <div className="flex-1 space-y-0.5">
                   <div className="text-sm font-semibold text-ink">{s.title}</div>
                   <p className="text-sm text-neutral-700 leading-relaxed">{s.text}</p>
@@ -126,7 +123,7 @@ function AudiencePage({ id, onBack, onSwitch, onOpenTab, onOpenGuide, onOpenGame
                 {act ? (
                   <button onClick={act.run} className="self-start sm:self-center shrink-0 text-[14px] font-semibold text-lagoon-700 hover:text-lagoon-900 inline-flex items-center gap-1"><ActIcon size={14} />{act.label}</button>
                 ) : (
-                  <button onClick={() => onOpenTab(s.tab)} className="self-start sm:self-center shrink-0 text-[14px] font-semibold text-lagoon-700 hover:text-lagoon-900 inline-flex items-center gap-1">{tr("Open")} <ArrowRight size={14} /></button>
+                  <button onClick={() => onOpenTab(s.tab)} className="self-start sm:self-center shrink-0 text-[14px] font-semibold text-lagoon-700 hover:text-lagoon-900 inline-flex items-center gap-1">{tr("Open")}</button>
                 )}
               </li>
             );
@@ -139,7 +136,7 @@ function AudiencePage({ id, onBack, onSwitch, onOpenTab, onOpenGuide, onOpenGame
           <h2 className="se-display text-lg font-bold text-ink">{tr("What you take away")}</h2>
           {list(page.outputs)}
         </section>
-        <section className="rounded-2xl bg-amber-50 border border-amber-100 p-5 space-y-3">
+        <section className="rounded-2xl bg-white border border-slate-200 p-5 space-y-3">
           <h2 className="se-display text-lg font-bold text-ink">{tr("Keep in mind")}</h2>
           <ul className="space-y-2">{page.caveats.map((t) => <li key={t} className="flex gap-2.5 text-sm text-neutral-800 leading-relaxed"><HelpCircle size={16} className="text-amber-700 shrink-0 mt-0.5" />{t}</li>)}</ul>
         </section>
@@ -196,19 +193,18 @@ export default function AboutTab({ onOpenTab, onOpenGuide, onOpenGame, onOpenCom
   return (
     <div className="se-about max-w-6xl mx-auto space-y-12 pb-6">
       {/* Hero */}
-      <section className="relative overflow-hidden rounded-3xl border border-lagoon-100 bg-gradient-to-br from-lagoon-50 via-white to-coral-50">
+      <section className="relative overflow-hidden rounded-3xl border border-slate-200 bg-white">
         <div className="grid md:grid-cols-[1.25fr_1fr] items-center gap-6 p-6 md:p-12">
           <div className="space-y-5">
-            <BrandLockup size={46} />
             <h1 className="se-display text-[32px] sm:text-4xl md:text-5xl font-extrabold tracking-tight leading-[1.08] text-ink">
-              {tr("Untangle complex systems,")} <span className="text-lagoon-700">{tr("together.")}</span>
+              {tr("Build and test fuzzy cognitive maps of complex systems")}
             </h1>
             <p className="text-[17px] leading-relaxed text-neutral-700 max-w-xl">
               {tr("A workspace in your browser for building, simulating, and stress-testing fuzzy cognitive maps of complex systems, with every method documented.")}
             </p>
             <div className="flex flex-wrap gap-3">
-              <button onClick={() => onOpenTab("network")} className="w-full sm:w-64 justify-center inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-lagoon-700 bg-lagoon-700 text-white text-sm font-semibold shadow-sm shadow-lagoon-900/20 hover:bg-lagoon-800">
-                {tr("Start building a map")} <ArrowRight size={16} />
+              <button onClick={() => onOpenTab("network")} className="w-full sm:w-64 justify-center inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-lagoon-700 bg-lagoon-700 text-white text-sm font-semibold hover:bg-lagoon-800">
+                {tr("Start building a map")}
               </button>
               <a href="#documentation" onClick={jump("documentation")} className="w-full sm:w-64 justify-center inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-ink hover:border-lagoon-400 hover:text-lagoon-800">
                 <BookOpen size={16} /> {tr("Read the documentation")}
@@ -224,7 +220,7 @@ export default function AboutTab({ onOpenTab, onOpenGuide, onOpenGame, onOpenCom
               </p>
             )}
             <button onClick={onOpenWorkshop} className="inline-flex items-center gap-2 text-[15px] font-semibold text-coral-600 hover:text-coral-700">
-              <Users size={17} /> {tr("Running a workshop? Prepare it here")} <ArrowRight size={15} />
+              <Users size={17} /> {tr("Running a workshop? Prepare it here")}
             </button>
           </div>
           <BrandHeroArt className="hidden md:block w-full max-w-[380px] justify-self-center" />
@@ -233,12 +229,12 @@ export default function AboutTab({ onOpenTab, onOpenGuide, onOpenGame, onOpenCom
 
       {/* What it is */}
       <section id="about-what" className="scroll-mt-4 space-y-5">
-        <SectionTitle kicker={tr(tr("About"))} title={tr(tr("What it is and why it was made"))} />
+        <SectionTitle title={tr(tr("What it is and why it was made"))} />
         <div className="grid md:grid-cols-3 gap-4">
           {[
             [tr("What is a fuzzy cognitive map?"), pick(<>A causal map of a system. You draw the <strong>concepts</strong> that matter and join them with <strong>relationships</strong> that raise or lower one another, each with a strength. Run as a simple dynamic model, the map shows how the whole system responds when something changes.</>, <>Een causale kaart van een systeem. U tekent de <strong>concepten</strong> die ertoe doen en verbindt ze met <strong>relaties</strong> die elkaar versterken of afzwakken, elk met een sterkte. Als eenvoudig dynamisch model laat de kaart zien hoe het hele systeem reageert als er iets verandert.</>)],
             [tr("Why it was made"), tr("To support participatory processes while still providing in-depth analysis. A map can be drawn and discussed live with stakeholders, and the same map can then be analysed in depth, from structure and scenarios to sensitivity, transition points, and pathways, without changing tools or writing code.")],
-            [tr("Why the name?"), tr("Real systems look like a plate of spaghetti: everything is tangled with everything. The engine follows each strand and turns the tangle into a model that can be run.")],
+            [tr("Why the name?"), tr("Complex systems look like a plate of spaghetti: everything is tangled with everything. The engine follows each strand and turns the tangle into a model that can be run.")],
           ].map(([h, body]) => (
             <div key={h} className="rounded-2xl bg-white border border-slate-200 p-5 space-y-2">
               <h3 className="text-sm font-semibold text-ink">{h}</h3>
@@ -250,37 +246,35 @@ export default function AboutTab({ onOpenTab, onOpenGuide, onOpenGame, onOpenCom
 
       {/* Get started */}
       <section id="about-start" className="scroll-mt-4 space-y-5">
-        <SectionTitle kicker={tr(tr("Get started"))} title={tr(tr("Your first map in three steps"))} />
-        <ol className="grid md:grid-cols-3 gap-4">
-          {STEPS.map(({ tab, icon: Icon, title, text, link }, i) => (
+        <SectionTitle title={tr("Your first map")} />
+        <ul className="grid md:grid-cols-3 gap-4">
+          {STEPS.map(({ tab, title, text, link }) => (
             <li key={tab} className="relative rounded-2xl bg-white border border-slate-200 p-5 flex flex-col gap-3">
               <div className="flex items-center gap-3">
-                <span className="w-9 h-9 rounded-full bg-lagoon-700 text-white flex items-center justify-center text-sm font-bold">{i + 1}</span>
-                <Icon size={18} className="text-lagoon-600" />
                 <span className="text-sm font-semibold text-ink">{title}</span>
               </div>
               <p className="text-sm text-neutral-700 leading-relaxed flex-1">{text}</p>
-              <button onClick={() => onOpenTab(tab)} className="self-start text-[14px] font-semibold text-lagoon-700 hover:text-lagoon-900 inline-flex items-center gap-1">{link} <ArrowRight size={14} /></button>
+              <button onClick={() => onOpenTab(tab)} className="self-start text-[14px] font-semibold text-lagoon-700 hover:text-lagoon-900 inline-flex items-center gap-1">{link}</button>
             </li>
           ))}
-        </ol>
+        </ul>
         <button onClick={onOpenWorkshop} className="group w-full text-left rounded-2xl bg-ink text-white p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-4 hover:shadow-lg transition-shadow">
           <span className="w-12 h-12 rounded-xl bg-coral-500 text-white flex items-center justify-center shrink-0"><Users size={22} /></span>
           <span className="flex-1 space-y-1">
             <span className="block se-display text-lg font-bold">{tr("Prepare a workshop")}</span>
             <span className="block text-sm text-slate-200 leading-relaxed">{tr("Plan an agenda from ready-made steps, check that your model is ready, print a script and a handout, and run the session step by step with a timer.")}</span>
           </span>
-          <span className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-coral-700 text-sm font-semibold group-hover:bg-coral-800">{tr("Open the planner")} <ArrowRight size={15} /></span>
+          <span className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-coral-700 text-sm font-semibold group-hover:bg-coral-800">{tr("Open the planner")}</span>
         </button>
         <div className="grid sm:grid-cols-2 gap-4">
-          <button onClick={onOpenGuide} className="group text-left rounded-2xl border border-lagoon-200 bg-lagoon-50 p-5 flex items-start gap-4 hover:border-lagoon-400">
+          <button onClick={onOpenGuide} className="group text-left rounded-2xl border border-slate-200 bg-white p-5 flex items-start gap-4 hover:border-lagoon-400">
             <span className="w-11 h-11 rounded-xl bg-white text-lagoon-700 flex items-center justify-center shrink-0 shadow-sm"><Compass size={20} /></span>
             <span className="space-y-1">
               <span className="block text-sm font-semibold text-ink">{tr("Getting started guide")}</span>
               <span className="block text-sm text-neutral-700">{tr("Step-by-step help that follows you through the tabs while you build your first map.")}</span>
             </span>
           </button>
-          <button onClick={onOpenGame} className="group text-left rounded-2xl border border-coral-200 bg-coral-50 p-5 flex items-start gap-4 hover:border-coral-400">
+          <button onClick={onOpenGame} className="group text-left rounded-2xl border border-slate-200 bg-white p-5 flex items-start gap-4 hover:border-coral-400">
             <span className="w-11 h-11 rounded-xl bg-white text-coral-600 flex items-center justify-center shrink-0 shadow-sm"><Gamepad2 size={20} /></span>
             <span className="space-y-1">
               <span className="block text-sm font-semibold text-ink">{tr("Play the Meinweg game")}</span>
@@ -293,7 +287,7 @@ export default function AboutTab({ onOpenTab, onOpenGuide, onOpenGame, onOpenCom
       {/* Documentation */}
       <section id="documentation" className="scroll-mt-4 space-y-5">
         <div className="flex items-end justify-between flex-wrap gap-3">
-          <SectionTitle kicker={tr(tr("Documentation"))} title={tr(tr("Read the manual and the method"))}>
+          <SectionTitle title={tr(tr("Read the manual and the method"))}>
             {tr("Three documents, each as a PDF to download or read in your browser.")}
           </SectionTitle>
           <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[14px] font-medium ${docsCurrent ? "bg-lagoon-50 text-lagoon-800" : "bg-amber-50 text-amber-800"}`}>
@@ -309,10 +303,10 @@ export default function AboutTab({ onOpenTab, onOpenGuide, onOpenGame, onOpenCom
                 <div className={`relative bg-gradient-to-br ${tint} text-white px-5 pt-5 pb-6`}>
                   <Icon size={26} className="opacity-90" />
                   <div className="se-display mt-3 text-lg font-bold leading-tight">{title}</div>
-                  <div className="text-[14px] text-white/80">{tr("Version")} {manifest.version} · PDF · <SizeLabel doc={doc} /></div>
+                  <div className="text-[14px] text-white/80">{tr("Version")} {manifest.version}, PDF, <SizeLabel doc={doc} /></div>
                 </div>
                 <div className="p-5 flex flex-col flex-1 gap-3">
-                  <div className="text-[14px] font-semibold uppercase tracking-wide text-neutral-500">{audience}</div>
+                  <div className="text-[14px] font-semibold text-neutral-500">{audience}</div>
                   <p className="text-sm text-neutral-700 leading-relaxed flex-1">{blurb}</p>
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     <a href={docUrl(doc.file)} download={doc.file} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-lagoon-700 text-white text-[14px] font-semibold hover:bg-lagoon-800">
@@ -331,7 +325,7 @@ export default function AboutTab({ onOpenTab, onOpenGuide, onOpenGame, onOpenCom
 
       {/* Who */}
       <section id="about-who" className="scroll-mt-4 space-y-5">
-        <SectionTitle kicker={tr(tr("Audience"))} title={tr(tr("Who it is for"))}>
+        <SectionTitle title={tr(tr("Who it is for"))}>
           {tr("Choose a group to read what the tool offers it, a typical way of working, and what to keep in mind.")}
         </SectionTitle>
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
@@ -340,7 +334,7 @@ export default function AboutTab({ onOpenTab, onOpenGuide, onOpenGame, onOpenCom
               <div className={`w-14 h-14 rounded-2xl flex items-center justify-center ${tint}`}><Icon size={26} /></div>
               <div className="se-display text-[16px] font-bold text-ink leading-tight">{title}</div>
               <p className="text-[14px] text-neutral-600 leading-snug flex-1">{text}</p>
-              <span className="text-[14px] font-semibold text-lagoon-700 group-hover:text-lagoon-900 inline-flex items-center gap-1">{tr("Read more")} <ArrowRight size={14} /></span>
+              <span className="text-[14px] font-semibold text-lagoon-700 group-hover:text-lagoon-900 inline-flex items-center gap-1">{tr("Read more")}</span>
             </button>
           ))}
         </div>
@@ -350,7 +344,6 @@ export default function AboutTab({ onOpenTab, onOpenGuide, onOpenGame, onOpenCom
       <section id="about-contact" className="scroll-mt-4 rounded-3xl bg-ink text-white p-7 md:p-9 flex flex-col md:flex-row md:items-center gap-6">
         <div className="w-16 h-16 rounded-2xl bg-lagoon-600 text-white flex items-center justify-center text-xl font-bold shrink-0">{initials}</div>
         <div className="flex-1 space-y-1.5">
-          <div className="text-[14px] font-semibold uppercase tracking-[0.12em] text-lagoon-300">{tr("Contact")}</div>
           <h2 className="se-display text-xl font-bold">{CONTACT.name}</h2>
           <p className="text-sm text-slate-300 leading-relaxed max-w-2xl">
             {tr("Questions, bug reports, ideas, and requests to collaborate are welcome. When reporting a problem, please mention the version ({v}) and, if you can, attach your model file (Export JSON in the model menu).", { v: APP_VERSION })}

@@ -8,7 +8,7 @@
 // to today, the way backcasting is read, with the state of the outcomes at
 // every milestone.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Flag, Play, ArrowDown, ArrowUp, Sparkles, AlertTriangle, Check, BookOpen } from "lucide-react";
+import { Flag, Play, ArrowDown, ArrowUp, AlertTriangle, Check, BookOpen } from "lucide-react";
 import { compareSystems, buildMoves, backcast, driversOf, backcastMetroCandidates } from "./backcasting.js";
 import { metroRows } from "./pathwayMetroLayout.js";
 import PathwayMetroMap from "./PathwayMetroMap.jsx";
@@ -130,7 +130,7 @@ export default function BackcastingTab({ concepts, edges, settings, library, act
             <option value="">{tr("Choose the envisioned model…")}</option>
             {others.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
           </select>
-          <button onClick={onCreateVision} className="px-3 py-1.5 rounded-md border border-violet-300 bg-violet-50 text-violet-900 text-sm hover:bg-violet-100 inline-flex items-center gap-1.5"><Sparkles size={14} />{tr("Create an envisioned version of this map")}</button>
+          <button onClick={onCreateVision} className="px-3 py-1.5 rounded-md border border-violet-300 bg-violet-50 text-violet-900 text-sm hover:bg-violet-100 inline-flex items-center gap-1.5">{tr("Create an envisioned version of this map")}</button>
           {visionId && <button onClick={() => onOpenModel(visionId)} className="text-sm text-lagoon-700 hover:underline">{tr("Open the vision to edit it")}</button>}
           {onLoadExample && <button onClick={onLoadExample} className="ml-auto text-sm text-neutral-700 hover:text-lagoon-700 hover:underline inline-flex items-center gap-1.5" title={tr("Adds a small peat meadow system, today and in a vision, as two new models. The Methodological Annex works through the result.")}><BookOpen size={14} />{tr("Load the worked example")}</button>}
         </div>
@@ -244,13 +244,13 @@ export default function BackcastingTab({ concepts, edges, settings, library, act
             <button onClick={() => setForward((v) => !v)} className="text-sm px-3 py-1.5 rounded-md border border-slate-300 hover:bg-slate-50 inline-flex items-center gap-1.5">{forward ? <ArrowUp size={14} /> : <ArrowDown size={14} />}{forward ? tr("Read backwards (from the vision)") : tr("Read forwards (from today)")}</button>
           </div>
 
-          <ol className="relative border-l-2 border-violet-200 ml-3 space-y-3">
+          <ol className="relative border-l-2 border-slate-200 ml-3 space-y-3">
             {!forward && (
               <li className="ml-5">
                 <span className="absolute -left-[9px] w-4 h-4 rounded-full bg-violet-600" />
                 <div className="rounded-lg bg-violet-50 border border-violet-200 p-3">
                   <div className="text-sm font-semibold text-violet-900">{tr("The vision")}</div>
-                  <div className="text-[13px] text-neutral-800 mt-1">{result.outcomes.slice(0, 6).map((id) => `${nameOf(id)} ${f2(result.targets[id])}`).join(" · ")}</div>
+                  <div className="text-[13px] text-neutral-800 mt-1">{result.outcomes.slice(0, 6).map((id) => `${nameOf(id)} ${f2(result.targets[id])}`).join("; ")}</div>
                 </div>
               </li>
             )}
@@ -266,13 +266,11 @@ export default function BackcastingTab({ concepts, edges, settings, library, act
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[13px] text-neutral-800">
                     <span>{tr("closes {p} of the distance", { p: pct(s.added) })}</span>
-                    <span className="text-neutral-500">·</span>
                     <span>{tr("after this step: {p} closed", { p: pct(s.closed) })}</span>
-                    {s.importance !== undefined && <span className="text-neutral-500">·</span>}
                     {s.importance !== undefined && <span title={tr("How much further from the vision the end state would be without this step")}>{tr("needed: {v}", { v: f2(s.importance) })}</span>}
                   </div>
                   <div className="mt-2 h-1.5 rounded-full bg-slate-100 overflow-hidden"><div className="h-full bg-violet-500" style={{ width: pct(s.closed) }} /></div>
-                  <div className="mt-1.5 text-[12px] text-neutral-600">{tr("Milestones")}: {result.outcomes.slice(0, 5).map((id) => `${nameOf(id)} ${f2(s.milestones[id])}`).join(" · ")}</div>
+                  <div className="mt-1.5 text-[12px] text-neutral-600">{tr("Milestones")}: {result.outcomes.slice(0, 5).map((id) => `${nameOf(id)} ${f2(s.milestones[id])}`).join("; ")}</div>
                 </div>
               </li>
             ))}
@@ -281,7 +279,7 @@ export default function BackcastingTab({ concepts, edges, settings, library, act
               <span className="absolute -left-[9px] w-4 h-4 rounded-full bg-slate-500" />
               <div className="rounded-lg bg-slate-50 border border-slate-200 p-3">
                 <div className="text-sm font-semibold text-neutral-900">{tr("Today")}</div>
-                <div className="text-[13px] text-neutral-800 mt-1">{result.outcomes.slice(0, 6).map((id) => `${nameOf(id)} ${f2(result.today[id])}`).join(" · ")}</div>
+                <div className="text-[13px] text-neutral-800 mt-1">{result.outcomes.slice(0, 6).map((id) => `${nameOf(id)} ${f2(result.today[id])}`).join("; ")}</div>
               </div>
             </li>
             {forward && (

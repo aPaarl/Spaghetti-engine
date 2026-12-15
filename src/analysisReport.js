@@ -207,7 +207,7 @@ body { font-family: Arial, Helvetica, sans-serif; font-size: 10pt; line-height: 
 h1.title { font-size: 18pt; margin: 0 0 6pt; }
 h2 { font-size: 13pt; margin: 18pt 0 6pt; border-bottom: 1px solid #999; padding-bottom: 2pt; break-after: avoid; }
 h3 { font-size: 11pt; margin: 12pt 0 4pt; }
-p.note { background: #f3f4f6; border-left: 3px solid #6b7280; padding: 4pt 8pt; }
+p.note { background: #f3f4f6; border: 1px solid #d1d5db; padding: 4pt 8pt; }
 table { border-collapse: collapse; width: 100%; margin: 6pt 0 12pt; font-size: 9pt; break-inside: auto; }
 caption { text-align: left; font-weight: bold; padding-bottom: 3pt; caption-side: top; }
 th, td { border-top: 1px solid #bbb; border-bottom: 1px solid #bbb; padding: 2pt 4pt; text-align: left; vertical-align: top; }
