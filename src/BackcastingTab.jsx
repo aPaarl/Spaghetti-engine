@@ -8,7 +8,7 @@
 // to today, the way backcasting is read, with the state of the outcomes at
 // every milestone.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Flag, Play, ArrowDown, ArrowUp, Sparkles, AlertTriangle, Check, BookOpen } from "lucide-react";
+import { Flag, Play, ArrowDown, ArrowUp, AlertTriangle, Check, BookOpen } from "lucide-react";
 import { compareSystems, buildMoves, backcast, driversOf, backcastMetroCandidates } from "./backcasting.js";
 import { metroRows } from "./pathwayMetroLayout.js";
 import PathwayMetroMap from "./PathwayMetroMap.jsx";
@@ -130,7 +130,7 @@ export default function BackcastingTab({ concepts, edges, settings, library, act
             <option value="">{tr("Choose the envisioned model…")}</option>
             {others.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
           </select>
-          <button onClick={onCreateVision} className="px-3 py-1.5 rounded-md border border-violet-300 bg-violet-50 text-violet-900 text-sm hover:bg-violet-100 inline-flex items-center gap-1.5"><Sparkles size={14} />{tr("Create an envisioned version of this map")}</button>
+          <button onClick={onCreateVision} className="px-3 py-1.5 rounded-md border border-violet-300 bg-violet-50 text-violet-900 text-sm hover:bg-violet-100 inline-flex items-center gap-1.5">{tr("Create an envisioned version of this map")}</button>
           {visionId && <button onClick={() => onOpenModel(visionId)} className="text-sm text-lagoon-700 hover:underline">{tr("Open the vision to edit it")}</button>}
           {onLoadExample && <button onClick={onLoadExample} className="ml-auto text-sm text-neutral-700 hover:text-lagoon-700 hover:underline inline-flex items-center gap-1.5" title={tr("Adds a small peat meadow system, today and in a vision, as two new models. The Methodological Annex works through the result.")}><BookOpen size={14} />{tr("Load the worked example")}</button>}
         </div>

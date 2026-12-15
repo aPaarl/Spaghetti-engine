@@ -28,7 +28,7 @@
   --color-cloud: #f5f7f7;
   --color-poppy-500: #e5484d;
   --font-sans: 'Inter', system-ui, sans-serif;
-  --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  --font-display: 'Source Serif 4', Georgia, 'Times New Roman', serif;
   --color-paper: #f5f7f7;
   /* Readability: the small text sizes the interface uses most are larger than
      Tailwind's defaults (12 and 14 px), so that every tab reads comfortably on
@@ -103,24 +103,24 @@ body {
 
 
 /* ------------------------------------------------------------------------
-   Look of the workspace: cool paper background, white cards with soft
-   shadows and rounder corners, a display face for headings. Only the look
-   changes here; no element is added or removed.
+   Look of the workspace: a plain research-tool style. Flat white panels
+   with a thin border and small corners, no gradients or soft shadows, and a
+   serif face for headings. Only the look changes here; no element is added
+   or removed.
    ------------------------------------------------------------------------ */
-.se-display { font-family: var(--font-display); letter-spacing: -0.01em; }
-.se-topbar::after {
-  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px;
-  background: linear-gradient(90deg, #137d78 0%, #3fb8b0 55%, #ff8a5b 100%);
-}
+.se-display { font-family: var(--font-display); }
 .se-content .bg-white.rounded-lg.border,
 .se-content .bg-white.rounded-lg.border-slate-200 {
-  border-radius: 14px;
-  border-color: #e3e8e8;
-  box-shadow: 0 1px 2px rgba(13, 35, 38, 0.04), 0 8px 24px -16px rgba(13, 35, 38, 0.18);
+  border-radius: 6px;
+  border-color: #d9dfdf;
+  box-shadow: none;
 }
-.se-content .rounded-md.border { border-radius: 10px; }
+.se-content .rounded-md.border { border-radius: 5px; }
+.se-content .rounded-xl,
+.se-content .rounded-2xl,
+.se-content .rounded-3xl { border-radius: 6px; }
 .se-content h3,
-.se-content h4 { font-family: var(--font-display); letter-spacing: -0.01em; color: #0d2326; }
+.se-content h4 { font-family: var(--font-display); color: #0d2326; }
 .se-content h3.text-sm,
 .se-content h4.text-sm { font-size: 1.0625rem; line-height: 1.625rem; }
 .se-content h3.font-semibold.text-sm:only-child { margin-bottom: 0.1rem; }
@@ -153,11 +153,6 @@ body {
 .se-content ::-webkit-scrollbar { width: 10px; height: 10px; }
 .se-content ::-webkit-scrollbar-thumb { background: #cfd8d8; border-radius: 10px; border: 2px solid transparent; background-clip: content-box; }
 .se-content ::-webkit-scrollbar-track { background: transparent; }
-/* A short entrance for the content of a tab. */
-@media (prefers-reduced-motion: no-preference) {
-  .se-content > * { animation: se-rise 0.28s ease-out both; }
-  @keyframes se-rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-}
 /* The colour of the active group of tabs carries into its fold-outs. */
 .se-content[data-tone="lagoon"] { --tone: #0f6863; --tone-soft: #eefbfa; }
 .se-content[data-tone="emerald"] { --tone: #047857; --tone-soft: #ecfdf5; }
@@ -185,3 +180,9 @@ body {
 .se-fold-body strong { color: #0d2326; }
 .se-fold-body td p,
 .se-fold-body th p { font-size: inherit; line-height: inherit; max-width: none; }
+
+/* The About page reads as a document: a plain table and serif headings. */
+.se-plain table thead th { background-color: transparent; border-bottom: 1.5px solid #0d2326; color: #0d2326; }
+.se-plain table tbody tr:nth-child(even) { background-color: transparent; }
+.se-plain table tbody tr:hover { background-color: transparent; }
+.se-plain table tbody td { border-bottom: 1px solid #d9dfdf; padding-top: 10px; padding-bottom: 10px; }

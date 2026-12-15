@@ -5,7 +5,7 @@ import {
   X, Lock, Unlock, Info, ClipboardPaste, Check,
   Undo2, Redo2, Copy, Maximize2, HelpCircle, SlidersHorizontal,
   BarChart3, LayoutGrid, GitBranch, Shuffle, Activity, FlaskConical, TrendingUp,
-  Eye, EyeOff, Route, Layers, Waypoints, PanelLeftClose, Search, Dices, Sparkles, FolderOpen, Pencil, CopyPlus, FilePlus, Compass, CheckCircle2, Circle, Presentation, Hourglass, Minus,
+  Eye, EyeOff, Route, Layers, Waypoints, PanelLeftClose, Search, Dices, FolderOpen, Pencil, CopyPlus, FilePlus, Compass, CheckCircle2, Circle, Presentation, Hourglass, Minus,
   Merge, ArrowRight, Users, Database, Flag, FileText, Printer, AlertTriangle,
   AlignStartVertical, AlignCenterVertical, AlignEndVertical, AlignStartHorizontal, AlignCenterHorizontal, AlignEndHorizontal,
   AlignHorizontalDistributeCenter, AlignVerticalDistributeCenter, Magnet, Pause, StepBack, StepForward,
@@ -6813,7 +6813,7 @@ function NetworkTabInner({
                 <p className="px-3 pt-1 pb-0.5 text-[14px] font-semibold uppercase tracking-wide text-neutral-600">{tr("Smart layouts")}</p>
                 {FCM_LAYOUT_MODES.map((m) => (
                   <button key={m.id} onClick={() => runLayout(`fcm:${m.id}`)} className="w-full text-left px-3 py-1.5 hover:bg-slate-50 flex items-start gap-2">
-                    <Sparkles size={13} className="mt-0.5 shrink-0 text-lagoon-700" />
+                    <Info size={13} className="mt-0.5 shrink-0 text-lagoon-700" />
                     <span className="min-w-0">
                       <span className="block text-xs font-medium text-neutral-900">{m.label}{m.id === "readable" ? <span className="ml-1.5 text-[14px] font-normal text-neutral-600">(recommended)</span> : null}</span>
                       <span className="block text-[14px] leading-snug text-neutral-600">{m.hint}</span>
@@ -6924,7 +6924,7 @@ function NetworkTabInner({
 
         {layoutReport && (
           <p className="mb-2 text-[14px] text-neutral-900 bg-slate-50 border border-slate-200 rounded px-2 py-1 flex items-center gap-2" title={`Layout score ${layoutReport.score} (higher is better): -10 x crossings, -5 x overlapping cards, -5 x label clashes, -2 x mean edge length, +3 x cluster separation (${layoutReport.clusterSeparation}), +3 x centrality visibility (${layoutReport.centralityVisibility}), +2 x hierarchy visibility (${layoutReport.hierarchyVisibility}). Crossings include lines running through a card.`}>
-            <Sparkles size={13} className="text-lagoon-700 shrink-0" />
+            <Info size={13} className="text-lagoon-700 shrink-0" />
             <span className="flex-1">
               {FCM_LAYOUT_MODES.find((m) => m.id === layoutReport.mode)?.label} layout: {layoutReport.crossings} crossing{layoutReport.crossings === 1 ? "" : "s"}, {layoutReport.nodeOverlaps} overlapping card{layoutReport.nodeOverlaps === 1 ? "" : "s"}, {layoutReport.communities} group{layoutReport.communities === 1 ? "" : "s"}, {layoutReport.feedbackLoops} feedback structure{layoutReport.feedbackLoops === 1 ? "" : "s"} &middot; {(layoutReport.ms / 1000).toFixed(1)} s. Undo (Ctrl+Z) restores the previous arrangement.
             </span>
@@ -7077,7 +7077,7 @@ function NetworkTabInner({
         {/* The next useful step while building, in one line under the map. */}
         {!present && buildHint && (
           <p className="mt-2 px-1 flex items-start gap-1.5 text-[14px] text-lagoon-900">
-            <Sparkles size={14} className="text-lagoon-600 shrink-0 mt-0.5" /><span>{buildHint}</span>
+            <Info size={14} className="text-lagoon-600 shrink-0 mt-0.5" /><span>{buildHint}</span>
           </p>
         )}
         <div className="flex items-center gap-4 text-[14px] text-neutral-700 mt-1.5 px-1 flex-wrap">
@@ -14327,7 +14327,7 @@ function ModelLibraryDialog({ library, activeId, onOpen, onNew, onOpenExample, o
         </div>
         <div className="flex flex-wrap gap-2 px-5 py-3 border-b border-slate-100">
           <Btn onClick={onNew}><FilePlus size={14} />{tr("New model")}</Btn>
-          {onOpenExample && <Btn variant="outline" onClick={onOpenExample} title={tr("Adds a small local food system map, with illustrative values, as a new model")}><Sparkles size={14} />{tr("Open an example")}</Btn>}
+          {onOpenExample && <Btn variant="outline" onClick={onOpenExample} title={tr("Adds a small local food system map, with illustrative values, as a new model")}>{tr("Open an example")}</Btn>}
           <Btn variant="outline" onClick={onImport} title={tr("Open a .json file saved with Export JSON, as a new model")}><Upload size={14} />{tr("Import a file")}</Btn>
           <Btn variant="outline" onClick={onExport} title={tr("Download the open model as a .json file")}><Download size={14} />{tr("Export the open model")}</Btn>
           <Btn variant="outline" onClick={onCombine} disabled={(library?.models.length || 0) < 2} title={tr("Aggregate two or more of these models into one group map")}><Merge size={14} />{tr("Combine maps")}</Btn>
