@@ -46,12 +46,6 @@ const AUDIENCES = [
   { id: "education", icon: GraduationCap, title: tr("Students and teachers"), text: tr("Learn with the guide and the game") },
 ];
 
-const STEPS = [
-  { tab: "editor", title: tr("Start a model"), text: tr("Open the model menu at the top left to start a new model or open one you saved before."), link: tr("Open the Model editor") },
-  { tab: "network", title: tr("Draw the map"), text: tr("Add concepts, drag to connect them, and set the direction and strength of each relationship."), link: tr("Open the Network tab") },
-  { tab: "equilibrium", title: tr("See what it implies"), text: tr("Run the baseline to see where the system settles, then test interventions against it."), link: tr("Open Baseline Equilibrium") },
-];
-
 const jump = (id) => (e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }); };
 
 function SizeLabel({ doc }) {
@@ -192,16 +186,14 @@ export default function AboutTab({ onOpenTab, onOpenGuide, onOpenGame, onOpenCom
   const h2 = "se-display text-[22px] font-semibold text-ink border-b border-slate-300 pb-1.5";
 
   return (
-    <div className="se-about se-plain max-w-5xl mx-auto space-y-10 pb-6 text-neutral-800">
-      {/* Introduction: plain text and a real map, no slogan or illustration */}
-      <section className="grid lg:grid-cols-[1fr_1.05fr] gap-8 items-start pt-2">
+    <div className="se-about se-plain max-w-5xl mx-auto space-y-9 pb-6 text-neutral-800">
+      {/* Introduction: two short lines and a real map, no slogan or illustration */}
+      <section className="grid lg:grid-cols-[1fr_1.1fr] gap-8 items-start pt-2">
         <div className="space-y-4">
           <h1 className="se-display text-[34px] sm:text-[40px] font-semibold leading-tight text-ink">The Spaghetti Engine</h1>
-          <p className="text-[17px] leading-relaxed">
-            {tr("A browser tool for building, simulating and analysing fuzzy cognitive maps. It is developed by {name} at Wageningen University & Research as part of a PhD project, and every method it uses is described in a methodological annex.", { name: CONTACT.name })}
-          </p>
+          <p className="text-[18px] leading-relaxed">{tr("Build, simulate and analyse fuzzy cognitive maps in your browser.")}</p>
           <p className="text-[15px] leading-relaxed text-neutral-600">
-            {tr("Version {v} (prototype). The tool runs entirely in your browser: there is no account, and your model stays on your computer.", { v: APP_VERSION })}
+            {tr("By {name}, Wageningen University & Research. Version {v}. No account needed; your model stays on your computer.", { name: CONTACT.name, v: APP_VERSION })}
           </p>
           <div className="flex flex-wrap gap-2 pt-1">
             <button onClick={() => onOpenTab("network")} className="px-4 py-2 rounded-md bg-lagoon-700 text-white text-sm font-semibold hover:bg-lagoon-800">
@@ -213,121 +205,76 @@ export default function AboutTab({ onOpenTab, onOpenGuide, onOpenGame, onOpenCom
               </button>
             )}
           </div>
-          <p className="text-[15px] leading-relaxed">
-            {tr("Running a workshop?")}{" "}
-            <button onClick={onOpenWorkshop} className={link}>{tr("Prepare it with the workshop planner")}</button>.
+          <p className="text-[15px]">
+            <button onClick={onOpenGuide} className={link}>{tr("Getting started guide")}</button>
+            <span className="text-neutral-400"> · </span>
+            <button onClick={onOpenGame} className={link}>{tr("Meinweg game")}</button>
+            <span className="text-neutral-400"> · </span>
+            <button onClick={onOpenWorkshop} className={link}>{tr("Workshop planner")}</button>
           </p>
         </div>
         <figure className="space-y-2">
           <img src={`${BASE}about-example-map.png`} alt={tr("The local food system example map: eight concepts joined by positive and negative relationships, each with a weight.")} className="w-full border border-slate-300 bg-white" width="1200" height="751" />
           <figcaption className="text-[14px] leading-snug text-neutral-600">
-            <span className="font-semibold text-neutral-700">{tr("Figure 1.")}</span> {tr("The local food system example. Green arrows raise the concept they point to and dashed orange arrows lower it; the number is the weight. The values are illustrative.")}
+            <span className="font-semibold text-neutral-700">{tr("Figure 1.")}</span> {tr("Example map of a local food system (illustrative values).")}
           </figcaption>
         </figure>
-      </section>
-
-      {/* What it is */}
-      <section id="about-what" className="scroll-mt-4 space-y-3 max-w-3xl">
-        <h2 className={h2}>{tr("What it is and why it was made")}</h2>
-        <p className="leading-relaxed">
-          {pick(<>A fuzzy cognitive map is a causal map of a system. You draw the <strong>concepts</strong> that matter and join them with <strong>relationships</strong> that raise or lower one another, each with a strength. Run as a simple dynamic model, the map shows how the whole system responds when something changes.</>, <>Een fuzzy cognitive map is een causale kaart van een systeem. U tekent de <strong>concepten</strong> die ertoe doen en verbindt ze met <strong>relaties</strong> die elkaar versterken of afzwakken, elk met een sterkte. Als eenvoudig dynamisch model laat de kaart zien hoe het hele systeem reageert als er iets verandert.</>)}
-        </p>
-        <p className="leading-relaxed">{tr("The tool was made to support participatory processes while still providing in-depth analysis. A map can be drawn and discussed live with stakeholders, and the same map can then be analysed in depth, from structure and scenarios to sensitivity, transition points, and pathways, without changing tools or writing code.")}</p>
-        <p className="leading-relaxed">{tr("The name comes from the observation that real systems look like a plate of spaghetti: everything is tangled with everything. Results are implications of the map as drawn, not forecasts.")}</p>
-      </section>
-
-      {/* Get started */}
-      <section id="about-start" className="scroll-mt-4 space-y-3 max-w-3xl">
-        <h2 className={h2}>{tr("Getting started")}</h2>
-        <ol className="list-decimal pl-6 space-y-2 leading-relaxed marker:text-neutral-500">
-          {STEPS.map(({ tab, title, text, link: label }) => (
-            <li key={tab}>
-              <span className="font-semibold text-ink">{title}.</span> {text}{" "}
-              <button onClick={() => onOpenTab(tab)} className={link}>{label}</button>
-            </li>
-          ))}
-        </ol>
-        <p className="leading-relaxed">
-          {tr("For a guided start, follow the")}{" "}
-          <button onClick={onOpenGuide} className={link}>{tr("getting started guide")}</button>
-          {tr(", which follows you through the tabs, or play the")}{" "}
-          <button onClick={onOpenGame} className={link}>{tr("Meinweg game")}</button>
-          {tr(", a 30-minute tutorial in which you build a model of a national park.")}
-        </p>
       </section>
 
       {/* Documentation */}
       <section id="documentation" className="scroll-mt-4 space-y-3">
         <h2 className={h2}>{tr("Documentation")}</h2>
-        <p className="leading-relaxed max-w-3xl">
-          {docsCurrent
-            ? tr("Three documents describe the tool. They are up to date with version {v}.", { v: APP_VERSION })
-            : tr("Three documents describe the tool. They describe version {d}; the documents for version {v} are in preparation.", { d: manifest.version, v: APP_VERSION })}
-        </p>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-[15px]">
-            <thead>
-              <tr><th>{tr("Document")}</th><th>{tr("Contents")}</th><th>{tr("Intended for")}</th><th className="whitespace-nowrap">{tr("PDF")}</th></tr>
-            </thead>
-            <tbody>
-              {DOCS.map(({ key, title, audience, blurb }) => {
-                const doc = manifest.documents[key];
-                return (
-                  <tr key={key} className="align-top">
-                    <td className="font-semibold text-ink whitespace-nowrap">{title}</td>
-                    <td className="leading-relaxed">{blurb}</td>
-                    <td className="leading-relaxed">{audience}</td>
-                    <td className="whitespace-nowrap leading-relaxed">
-                      <a href={docUrl(doc.file)} target="_blank" rel="noreferrer" className={link}>{tr("Read online")}</a><br />
-                      <a href={docUrl(doc.file)} download={doc.file} className={link}>{tr("Download")}</a>
-                      <div className="text-[13px] text-neutral-500"><SizeLabel doc={doc} /></div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        {!docsCurrent && <p className="text-[15px] text-neutral-600">{tr("These describe version {d}.", { d: manifest.version })}</p>}
+        <table className="w-full text-left text-[15px]">
+          <tbody>
+            {DOCS.map(({ key, title, audience }) => {
+              const doc = manifest.documents[key];
+              return (
+                <tr key={key}>
+                  <td className="font-semibold text-ink whitespace-nowrap">{title}</td>
+                  <td className="text-neutral-600">{audience}</td>
+                  <td className="whitespace-nowrap text-right">
+                    <a href={docUrl(doc.file)} target="_blank" rel="noreferrer" className={link}>{tr("Read online")}</a>
+                    <span className="text-neutral-400"> · </span>
+                    <a href={docUrl(doc.file)} download={doc.file} className={link}>PDF</a>
+                    <span className="text-[13px] text-neutral-500"> ({doc.pages} {tr("pages")})</span>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </section>
 
       {/* Who */}
-      <section id="about-who" className="scroll-mt-4 space-y-3 max-w-3xl">
+      <section id="about-who" className="scroll-mt-4 space-y-3">
         <h2 className={h2}>{tr("Who it is for")}</h2>
-        <p className="leading-relaxed">{tr("Each group has a short page with what the tool offers it, a typical way of working, and what to keep in mind.")}</p>
-        <ul className="space-y-1.5 leading-relaxed">
-          {AUDIENCES.map(({ id, title, text }) => (
-            <li key={id}>
+        <p className="leading-relaxed">
+          {AUDIENCES.map(({ id, title }, i) => (
+            <React.Fragment key={id}>
+              {i > 0 && <span className="text-neutral-400"> · </span>}
               <button onClick={() => showAudience(id)} className={link}>{title}</button>
-              <span className="text-neutral-600">: {text.charAt(0).toLowerCase() + text.slice(1)}.</span>
-            </li>
+            </React.Fragment>
           ))}
-        </ul>
-      </section>
-
-      {/* How to cite */}
-      <section id="about-cite" className="scroll-mt-4 space-y-3 max-w-3xl">
-        <h2 className={h2}>{tr("How to cite")}</h2>
-        <p className="leading-relaxed">{tr("If you use the tool in a publication, please cite it as:")}</p>
-        <blockquote className="border-l-2 border-slate-300 pl-4 text-[15px] leading-relaxed">{citation}</blockquote>
-        <button onClick={copyCitation} className={`${link} text-[14px] inline-flex items-center gap-1`}>
-          {cited ? <><Check size={14} /> {tr("Copied")}</> : tr("Copy the citation")}
-        </button>
-      </section>
-
-      {/* Contact */}
-      <section id="about-contact" className="scroll-mt-4 space-y-3 max-w-3xl">
-        <h2 className={h2}>{tr("Contact")}</h2>
-        <p className="leading-relaxed">
-          {tr("Questions, bug reports, ideas, and requests to collaborate are welcome. When reporting a problem, please mention the version ({v}) and, if you can, attach your model file (Export JSON in the model menu).", { v: APP_VERSION })}
         </p>
-        <p className="leading-relaxed">
-          {CONTACT.name}, <a href={mailto} className={link}>{CONTACT.email}</a>{" "}
+      </section>
+
+      {/* Cite and contact */}
+      <section id="about-cite" className="scroll-mt-4 space-y-3">
+        <h2 className={h2}>{tr("Cite and contact")}</h2>
+        <p className="text-[15px] leading-relaxed">
+          {citation}{" "}
+          <button onClick={copyCitation} className="text-[14px] text-neutral-500 hover:text-lagoon-800 inline-flex items-center gap-1 align-middle">
+            {cited ? <><Check size={13} /> {tr("Copied")}</> : <><Copy size={13} /> {tr("copy")}</>}
+          </button>
+        </p>
+        <p id="about-contact" className="text-[15px] leading-relaxed">
+          <a href={mailto} className={link}>{CONTACT.email}</a>{" "}
           <button onClick={copyEmail} className="text-[14px] text-neutral-500 hover:text-lagoon-800 inline-flex items-center gap-1 align-middle">
             {copied ? <><Check size={13} /> {tr("Copied")}</> : <><Copy size={13} /> {tr("copy")}</>}
           </button>
-        </p>
-        <p className="leading-relaxed">
-          {tr("The source code is on")} <a href="https://github.com/aPaarl/Spaghetti-engine" target="_blank" rel="noreferrer" className={link}>GitHub</a>.
+          <span className="text-neutral-400"> · </span>
+          <a href="https://github.com/aPaarl/Spaghetti-engine" target="_blank" rel="noreferrer" className={link}>{tr("Source code")}</a>
         </p>
       </section>
     </div>
