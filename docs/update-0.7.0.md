@@ -68,7 +68,7 @@ The Model check adds four warnings that depend on the settings. (1) Under the re
 
 ### U.29 Verification in version 0.7
 
-Twenty test files run with every change (556 checks in 0.7.0). New in 0.7: the update equation is checked against hand calculations for each update rule and transfer function, for summed signed inputs, held concepts, weight changes, bounds, convergence, the iteration limit, divergence and reproducibility (tests/test_simulation_math.mjs); model files are checked by round trips, old files and every kind of invalid file (tests/test_model_file.mjs); and the run classification, including slow settling, by tests/test_simulation_report.mjs.
+Twenty test files run with every change (564 checks in 0.7.0). New in 0.7: the update equation is checked against hand calculations for each update rule and transfer function, for summed signed inputs, held concepts, weight changes, bounds, convergence, the iteration limit, divergence and reproducibility (tests/test_simulation_math.mjs); model files are checked by round trips, old files and every kind of invalid file (tests/test_model_file.mjs); and the run classification, including slow settling, by tests/test_simulation_report.mjs.
 
 ### U.30 Limitations
 
@@ -82,9 +82,9 @@ A fuzzy cognitive map expresses the judgement of the people who drew it. Weights
 
 | Field | Value |
 |---|---|
-| Version | 0.7.0 (prototype) |
-| Log entry date | to be set at release |
-| Status | Released by the push of this release to the GitHub main branch (commit titled Release 0.7.0), together with the 0.7.0 documents and this log. Netlify deploys the site automatically. |
+| Version | 0.7.0-beta.1 (prototype, public beta) |
+| Log entry date | 16 December 2026 |
+| Status | The software was deployed on 14 December 2026 (commit f8cbe9c on the GitHub main branch); these documents and this log followed in a separate push titled Documentation 0.7.0-beta.1. Netlify deploys the site automatically. The final 0.7.0 release follows the public beta. |
 | Live URL | spaghetti-engine.netlify.app |
 | Source repository | github.com/aPaarl/Spaghetti-engine, main branch |
 | Previous version | 0.6.0, 30 November 2026, commit 7d36edc |
@@ -106,7 +106,7 @@ This Development Log records the changes from version 0.6.0 to version 0.7.0 of 
 | Import and saving | Validation before import with a preview; reasons for failed saves; damaged saved copies kept aside; a download from error screens. |
 | Model check | Four warnings about simulation behaviour. |
 | Accessibility | WCAG 2.2 AA audit with no remaining automated findings; skip link; keyboard menus and dialogs. |
-| Tests | Seven new test files; 556 checks in 20 files. |
+| Tests | New test files for the simulation mathematics, model files and run classification; 564 checks in 20 files. |
 
 ### 3. The Changes in Detail
 
@@ -116,7 +116,9 @@ This Development Log records the changes from version 0.6.0 to version 0.7.0 of 
 
 **3.3 Phase 3 (commit 1bc9204).** src/modelFile.js (export format 2, import validation, preview counts); src/modelChecks.js (behaviour warnings); src/modelLibrary.js (reason for a failed save, damaged copies kept aside); the slow-settling status ported from pull request #25. Network tab: handlers passed to React Flow keep one identity, and relationships subscribe only to the position and size of their two concepts.
 
-**3.4 Phase 4.** Accessibility fixes from an axe-core 4.14.0 audit (contrast of three controls, scenario tabs no longer nest a checkbox inside a tab), a skip link, the menu-button keyboard pattern for the top bar menus, one focus manager for every modal dialog, and labels on the weight slider. Checked in Chrome and Edge at 1400, 1024, 768 and 390 pixels wide.
+**3.4 Phase 4 (commit efe74e8).** Accessibility fixes from an axe-core 4.14.0 audit (contrast of three controls, scenario tabs no longer nest a checkbox inside a tab), a skip link, the menu-button keyboard pattern for the top bar menus, one focus manager for every modal dialog, and labels on the weight slider. Checked in Chrome and Edge at 1400, 1024, 768 and 390 pixels wide.
+
+**3.5 After phase 4 (commit f8cbe9c).** The analysis workbook and report state how each run ended; undo covers scenarios and settings; grey text uses one colour scale; a usability test protocol (docs/usability-test-0.7.md).
 
 ### 4. Implementation Choices
 
@@ -144,14 +146,14 @@ The simulation engine is unchanged: every model gives exactly the same values as
 
 ### 7. Verification
 
-- Tests: 20 test files, 556 checks, all passing.
+- Tests: 20 test files, 564 checks, all passing.
 - Build: the production build completes; the start bundle is about 630 kB compressed and the app is usable within 1.9 s on a 4 Mbit/s connection.
 - Accessibility: axe-core 4.14.0, WCAG 2.0, 2.1 and 2.2 A and AA rules, on 12 tabs, dialogs and the Inspector, at desktop, tablet and phone sizes, in English and Dutch: no violations. Keyboard: every Tab stop shows a visible focus; menus, dialogs and the canvas work from the keyboard.
 - Browsers: Chrome and Edge (current versions). Firefox and Safari were not available on the test computer and are part of the beta test.
 
 ### 8. Deployment Status
 
-To be completed at release.
+Live at spaghetti-engine.netlify.app since 14 December 2026 as version 0.7.0-beta.1 (commit f8cbe9c, fast-forward of the main branch from 0.6.0, commit 7d36edc). The 0.7 documents were added on 16 December 2026. The public beta (docs/roadmap-0.7-phase4.md) runs on the live site; the version becomes 0.7.0 when it has been completed.
 
 ### 9. Prototype Scope and Known Limitations
 
