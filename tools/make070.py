@@ -22,6 +22,10 @@ if __name__ == "__main__":
     man.save(os.path.join(d, m.MAN.format(v=V)))
     m.build_book("annex", os.path.join(SRC, m.ANX.format(v="0.6.0")), [up["annex"]], V, os.path.join(d, m.ANX.format(v=V)))
     m.build_log(os.path.join(SRC, m.LOG.format(v="0.6.0")), up["log"], V, os.path.join(d, m.LOG.format(v=V)))
+    # the Veldmeer game is gone since 0.5.6 (tools/retire_veldmeer.py)
+    import retire_veldmeer
+    retire_veldmeer.manual(os.path.join(d, m.MAN.format(v=V)))
+    retire_veldmeer.annex(os.path.join(d, m.ANX.format(v=V)))
     # the website's look (tools/docs_style.py)
     import docs_style
     for f in (m.MAN, m.ANX, m.LOG):
