@@ -24,37 +24,41 @@ if ARIAL is None:
 
 CSS = """
 @page { size: A4; margin: 19mm 17mm 21mm 17mm; }
-* { box-sizing: border-box; }
-html { font-family: Arial, Helvetica, sans-serif; font-size: 9.8pt; color: #1e293b; line-height: 1.5; hyphens: auto; }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+html { font-family: Arial, Helvetica, sans-serif; font-size: 9.8pt; color: #0D2326; line-height: 1.5; hyphens: auto; }
 body { margin: 0; }
-h1 { font-size: 19pt; color: #0F1B3D; border-bottom: 3px solid #FFD23F; padding-bottom: 3px; margin: 11mm 0 5mm; break-after: avoid; line-height: 1.2; }
-h2 { font-size: 13.5pt; color: #2456D6; margin: 7mm 0 2.5mm; break-after: avoid; line-height: 1.25; }
-h3 { font-size: 11pt; color: #0F1B3D; margin: 5mm 0 2mm; break-after: avoid; }
+h1 { font-size: 19pt; color: #0D2326; border-bottom: 3px solid #FF8A5B; padding-bottom: 3px; margin: 11mm 0 5mm; break-after: avoid; line-height: 1.2; }
+h2 { font-size: 13.5pt; color: #0F6863; margin: 7mm 0 2.5mm; break-after: avoid; line-height: 1.25; }
+h3 { font-size: 11pt; color: #0D2326; margin: 5mm 0 2mm; break-after: avoid; }
 p { margin: 0 0 2.6mm; }
 ul { margin: 0 0 3mm 0; padding-left: 5mm; }
 li { margin-bottom: 1.4mm; }
 .step { padding-left: 6mm; text-indent: -6mm; }
 .step .num { display: inline-block; width: 6mm; text-indent: 0; }
-.callout { background: #FFF3BF; border-left: 4px solid #FFD23F; padding: 2.6mm 4mm; margin: 3mm 0 4mm; break-inside: avoid; }
+.callout { background: #FFF4EF; border-left: 4px solid #FF8A5B; border-radius: 0 2mm 2mm 0; padding: 2.6mm 4mm; margin: 3mm 0 4mm; break-inside: avoid; }
 .callout p { margin: 0; }
-.eq { font-family: "Cambria Math", "Segoe UI Symbol", Cambria, serif; background: #F8FAFC; border-left: 3px solid #2456D6; padding: 1.6mm 4mm; margin: 1.6mm 0 2.6mm; white-space: pre-wrap; font-size: 10pt; break-inside: avoid; }
-table { border-collapse: collapse; width: 100%; margin: 3mm 0 5mm; font-size: 8.7pt; }
-th { background: #2456D6; color: #fff; text-align: left; padding: 1.5mm 2mm; font-weight: 700; }
-td { border: 1px solid #CBD5E1; padding: 1.3mm 2mm; vertical-align: top; }
+.eq { font-family: "Cambria Math", "Segoe UI Symbol", Cambria, serif; background: #EEFBFA; border-left: 3px solid #0F6863; border-radius: 0 2mm 2mm 0; padding: 1.6mm 4mm; margin: 1.6mm 0 2.6mm; white-space: pre-wrap; font-size: 10pt; break-inside: avoid; }
+table { border-collapse: separate; border-spacing: 0; width: 100%; margin: 3mm 0 5mm; font-size: 8.7pt; border: 1px solid #D3E3E2; border-radius: 2mm; overflow: hidden; }
+th { background: #0F6863 !important; color: #fff; text-align: left; padding: 1.5mm 2mm; font-weight: 700; }
+th span { color: #fff !important; }
+td { border-top: 1px solid #D3E3E2; padding: 1.3mm 2mm; vertical-align: top; }
+td + td { border-left: 1px solid #E2ECEB; }
 td p, th p { margin: 0; }
 tr { break-inside: avoid; }
-tbody tr:nth-child(even) td { background: #F8FAFC; }
+tbody tr:nth-child(even) td { background: #F5F7F7; }
 .cover { padding-top: 22mm; }
+.cover::after { content: ""; display: block; width: 24mm; height: 1.2mm; margin: 9mm auto 0; border-radius: 1mm; background: #FF8A5B; }
 .cover table { margin-top: 12mm; }
 .cover p { margin: 0 0 2.5mm; }
 .cover img { margin-bottom: 10mm; }
 .pb { break-after: page; height: 0; }
-.toc-title { font-size: 19pt; font-weight: 700; color: #0F1B3D; border-bottom: 3px solid #FFD23F; padding-bottom: 3px; margin: 0 0 6mm; }
-.toc a { display: flex; align-items: baseline; color: #1e293b; text-decoration: none; }
+.toc-title { font-size: 19pt; font-weight: 700; color: #0D2326; border-bottom: 3px solid #FF8A5B; padding-bottom: 3px; margin: 0 0 6mm; }
+.toc a { display: flex; align-items: baseline; color: #0D2326; text-decoration: none; }
 .toc .t { flex: none; }
-.toc .d { flex: 1; border-bottom: 1px dotted #94A3B8; margin: 0 2mm; transform: translateY(-1mm); min-width: 6mm; }
+.toc .d { flex: 1; border-bottom: 1px dotted #73D4CC; margin: 0 2mm; transform: translateY(-1mm); min-width: 6mm; }
 .toc .n { flex: none; }
 .toc .l1 { font-weight: 700; margin-top: 2mm; }
+.toc .l1 .n { color: #0F6863; }
 .toc .l2 { padding-left: 5mm; font-size: 9.2pt; }
 .toc .l3 { padding-left: 10mm; font-size: 8.6pt; color: #475569; }
 img { max-width: 100%; }
@@ -150,6 +154,9 @@ def table_html(tbl, doc_part):
     out = ["<table><colgroup>" + "".join('<col style="width:%.1f%%">' % (100 * g / tot) for g in grid) + "</colgroup>"]
     for ri, tr in enumerate(rows):
         header = tr.find(qn("w:trPr")) is not None and tr.find(qn("w:trPr")).find(qn("w:tblHeader")) is not None
+        if ri == 0 and not header:   # a first row shaded in a dark colour is a header row too
+            fills = [sh.get(qn("w:fill")) for sh in tr.iter(qn("w:shd"))]
+            header = bool(fills) and all(f and f.upper() not in ("FFFFFF", "AUTO") and int(f[:2], 16) + int(f[2:4], 16) + int(f[4:], 16) < 300 for f in fills)
         tag = "th" if header else "td"
         if header:
             out.append("<thead><tr>")
@@ -319,11 +326,11 @@ def convert(docx_path, footer_title, out_pdf, meta_title, workdir):
         page = pdf.load_page(pno)
         r = page.rect
         y = r.height - 26
-        page.draw_line((51, y - 8), (r.width - 51, y - 8), color=(1.0, 0.824, 0.247), width=0.8)
-        page.insert_font(fontname="arial", fontfile=ARIAL); page.insert_text((51, y + 4), footer_title, fontsize=7.5, color=(0.39, 0.45, 0.55), fontname="arial")
+        page.draw_line((51, y - 8), (r.width - 51, y - 8), color=(0.059, 0.408, 0.388), width=0.6)
+        page.insert_font(fontname="arial", fontfile=ARIAL); page.insert_text((51, y + 4), footer_title, fontsize=7.5, color=(0.30, 0.37, 0.38), fontname="arial")
         label = "Page %d of %d" % (pno + 1, n)
         tw = fitz.Font(fontfile=ARIAL).text_length(label, fontsize=7.5)
-        page.insert_text((r.width - 51 - tw, y + 4), label, fontsize=7.5, color=(0.39, 0.45, 0.55), fontname="arial")
+        page.insert_text((r.width - 51 - tw, y + 4), label, fontsize=7.5, color=(0.30, 0.37, 0.38), fontname="arial")
     if headings and not has_toc:
         # no contents page to read the numbers from: find each heading in the text, in order
         at = 0
@@ -342,7 +349,7 @@ def convert(docx_path, footer_title, out_pdf, meta_title, workdir):
             pg = int(page_of[i]); lv = min(lvl, last + 1) if last else 1
             outline.append([lv, text, pg]); last = lv
         pdf.set_toc(outline)
-    pdf.set_metadata({"title": meta_title, "author": "Alfred Paarlberg", "subject": "The Spaghetti Engine, version 0.4.0", "keywords": "fuzzy cognitive maps; system modelling; nexus", "creator": "The Spaghetti Engine documentation build"})
+    pdf.set_metadata({"title": meta_title, "author": "Alfred Paarlberg", "subject": meta_title, "keywords": "fuzzy cognitive maps; system modelling; nexus", "creator": "The Spaghetti Engine documentation build"})
     if os.path.exists(out_pdf):
         os.remove(out_pdf)
     pdf.save(out_pdf, garbage=3, deflate=True)

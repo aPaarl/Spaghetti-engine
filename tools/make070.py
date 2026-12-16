@@ -22,4 +22,8 @@ if __name__ == "__main__":
     man.save(os.path.join(d, m.MAN.format(v=V)))
     m.build_book("annex", os.path.join(SRC, m.ANX.format(v="0.6.0")), [up["annex"]], V, os.path.join(d, m.ANX.format(v=V)))
     m.build_log(os.path.join(SRC, m.LOG.format(v="0.6.0")), up["log"], V, os.path.join(d, m.LOG.format(v=V)))
+    # the website's look (tools/docs_style.py)
+    import docs_style
+    for f in (m.MAN, m.ANX, m.LOG):
+        docs_style.restyle(os.path.join(d, f.format(v=V)))
     print("built", V)
